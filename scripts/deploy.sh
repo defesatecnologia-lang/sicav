@@ -13,6 +13,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# shellcheck source=scripts/lib/version.sh
+source "$ROOT/scripts/lib/version.sh"
+
 # O .env da raiz e a configuracao real de producao (senhas, porta, caminhos).
 # Este script NUNCA copia .env.example.docker/.env.example para .env: isso
 # sobrescreveria a configuracao ja feita no servidor. O preflight tambem exige
@@ -28,6 +31,16 @@ echo "--> Usando configuracao existente: $ENV_FILE (nao sera copiada nem alterad
 
 echo "--> Preflight..."
 "$ROOT/scripts/preflight.sh" "${1:-}"
+
+# A tag de release e criada pelo workflow tag.yml no merge em main. Busca-a
+# antes de subir para que o badge do rodape reflita a versao publicada.
+echo "--> Sincronizando tag de release..."
+git fetch --tags --force origin >/dev/null 2>&1 || \
+    echo "AVISO: nao foi possivel buscar tags; usando tags locais." >&2
+_sicav_sync_app_version "$ROOT"
+if [[ -n "${VISITORPASS_APP_VERSION+x}" ]]; then
+    echo "--> Versao exibida no rodape: $VISITORPASS_APP_VERSION"
+fi
 
 echo "--> Build e subida da stack..."
 docker compose -f "$ROOT/docker-compose.yml" up -d --build --remove-orphans

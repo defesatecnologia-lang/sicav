@@ -43,7 +43,7 @@ if (!defined('GLOBAL_IP_SCOPE')) {
 }
 
 if (!defined('APP_VERSION')) {
-    // Versao exibida no rodape. Pode ser definida via VISITORPASS_APP_VERSION
-    // (compose/.env) para acompanhar a tag de release sem editar codigo.
+    // Versao exibida no rodape. deploy.sh/backup.sh exportam a tag de release
+    // mais recente; VISITORPASS_APP_VERSION pode ser definido para override.
     define('APP_VERSION', appEnv('VISITORPASS_APP_VERSION', 'v1.0.0'));
 }

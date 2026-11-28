@@ -612,6 +612,12 @@ cada correção mergeada em `main` gera automaticamente a próxima tag de patch
 incrementar a versão. O próprio `tag.yml` publica a Release do GitHub com as notas
 geradas a partir dos commits (o `release.yml` cobre tags enviadas manualmente).
 
+O badge de versão no rodapé e o `versao_app` do manifesto de backup acompanham
+essa tag automaticamente: `deploy.sh` e `backup.sh` exportam
+`VISITORPASS_APP_VERSION` a partir de `git describe --tags --abbrev=0`. Não é
+necessário editar o `.env`; basta `git fetch --tags --force` antes do deploy
+(o `deploy.sh` já faz isso).
+
 No servidor, para conferir/deployar uma versão específica após o merge:
 
 ```bash
