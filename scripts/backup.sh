@@ -23,6 +23,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# shellcheck source=scripts/lib/version.sh
+source "$ROOT/scripts/lib/version.sh"
+_sicav_sync_app_version "$ROOT"
+
 # shellcheck source=scripts/lib/env-loader.sh
 source "$ROOT/scripts/lib/env-loader.sh"
 
