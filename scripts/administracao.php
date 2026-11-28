@@ -54,10 +54,10 @@ require_once __DIR__ . '/../inc/navbar.php';
                                 <label for="text_usuario">Usuário</label>
                             </div>
 
-                            <div class="form-floating mb-3">
-                                <input type="password" id="text_senha" name="text_senha" class="form-control" placeholder="Senha"
-                                    required>
-                                <label for="text_senha">Senha</label>
+                            <div class="alert alert-info small mb-3">
+                                <i class="fas fa-key me-1"></i>
+                                Uma senha temporária será gerada automaticamente e exibida uma única vez
+                                após o cadastro. Repasse-a ao usuário por canal seguro.
                             </div>
 
                             <div class="mb-4">
@@ -127,4 +127,57 @@ require_once __DIR__ . '/../inc/navbar.php';
     </div>
 </section>
 
+<?php if (!empty($_SESSION['senha_temporaria_nova'])): ?>
+<?php
+    $senhaTemporariaModal = (string) $_SESSION['senha_temporaria_nova'];
+    $novoUsuarioLogin = (string) ($_SESSION['novo_usuario_login'] ?? '');
+    unset($_SESSION['senha_temporaria_nova'], $_SESSION['novo_usuario_login']);
+?>
+<div class="modal fade" id="tempPasswordModal" tabindex="-1" aria-labelledby="tempPasswordModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title" id="tempPasswordModalLabel">Senha temporária gerada</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">
+                    Usuário <strong><?= htmlspecialchars($novoUsuarioLogin, ENT_QUOTES, 'UTF-8') ?></strong> cadastrado.
+                    <strong>Exibição única:</strong> copie e repasse agora ao usuário.
+                </p>
+                <input type="text" class="form-control" id="tempPasswordValue"
+                    value="<?= htmlspecialchars($senhaTemporariaModal, ENT_QUOTES, 'UTF-8') ?>" readonly>
+                <p class="text-muted small mt-2 mb-0">
+                    O usuário será obrigado a trocar esta senha no primeiro acesso.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script nonce="<?= htmlspecialchars($GLOBALS['CSP_NONCE'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+document.addEventListener('DOMContentLoaded', function() {
+    const modalEl = document.getElementById('tempPasswordModal');
+    if (!modalEl || typeof bootstrap === 'undefined') return;
 
+    const modal = new bootstrap.Modal(modalEl, { backdrop: 'static', keyboard: false });
+    modal.show();
+
+    const input = document.getElementById('tempPasswordValue');
+    if (input) {
+        input.addEventListener('focus', () => input.select());
+        input.focus();
+        input.select();
+    }
+
+    modalEl.addEventListener('hidden.bs.modal', function() {
+        const input = document.getElementById('tempPasswordValue');
+        if (input) input.value = '';
+        modalEl.remove();
+    }, { once: true });
+});
+</script>
+<?php endif;

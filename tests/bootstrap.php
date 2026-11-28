@@ -15,3 +15,4 @@ require_once __DIR__ . '/../inc/security.php';
 require_once __DIR__ . '/../inc/login_security.php';
 require_once __DIR__ . '/../inc/single_session.php';
 require_once __DIR__ . '/../inc/foto_helpers.php';
+require_once __DIR__ . '/../inc/usuarios_helpers.php';

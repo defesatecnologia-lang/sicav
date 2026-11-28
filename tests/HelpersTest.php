@@ -28,4 +28,14 @@ class HelpersTest extends TestCase
     {
         $this->assertSame($expected, sanitizeSpreadsheetCell($input));
     }
+
+    public function testGerarSenhaTemporariaSeguraIsUrlSafeAndRandom(): void
+    {
+        $primeira = gerarSenhaTemporariaSegura();
+        $segunda = gerarSenhaTemporariaSegura();
+
+        $this->assertSame(12, strlen($primeira));
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]+$/', $primeira);
+        $this->assertNotSame($primeira, $segunda);
+    }
 }
