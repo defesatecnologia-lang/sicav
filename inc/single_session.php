@@ -235,15 +235,9 @@ function expireSessionCookies(): void
     }
 
     $params = session_get_cookie_params();
-    $path = (string) ($params['path'] ?? '/');
-    if ($path === '') {
-        $path = '/';
-    }
-    $domain = (string) ($params['domain'] ?? '');
-    $sameSite = (string) ($params['samesite'] ?? 'Lax');
-    if ($sameSite === '') {
-        $sameSite = 'Lax';
-    }
+    $path = $params['path'];
+    $domain = $params['domain'];
+    $sameSite = $params['samesite'];
 
     foreach (sessionCookieNames() as $name) {
         foreach ([false, true] as $secure) {

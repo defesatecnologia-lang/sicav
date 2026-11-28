@@ -180,5 +180,4 @@ document.addEventListener('DOMContentLoaded', function() {
     }, { once: true });
 });
 </script>
-<?php endif; ?>
-
+<?php endif;
