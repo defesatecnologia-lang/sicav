@@ -103,9 +103,26 @@ body {
     display: block;
     width: auto;
     max-width: 100%;
-    max-height: 130px;
+    max-height: 100px;
     margin: 0 auto 0.5rem;
     object-fit: contain;
+}
+
+/* Cartao de login com ritmo vertical compacto */
+.login-card {
+    margin-bottom: 0;
+}
+
+.login-card hr {
+    margin: 0.75rem 0;
+}
+
+.login-card .form-control {
+    padding: 0.5rem 0.75rem;
+}
+
+.login-card .btn {
+    padding: 0.5rem 1rem;
 }
 
 /* Rodape transparente, rente a base da tela */
@@ -139,41 +156,41 @@ body > .footer .developer-name {
 }
 </style>
 <div class="login-wrapper">
-    <div class="card p-5">
+    <div class="card login-card p-4">
         <h1 class="visually-hidden">Sistema de Gerenciamento e Controle de Visitantes</h1>
         <img src="<?= htmlspecialchars($GLOBALS['APP_BASE_PATH'] ?? '', ENT_QUOTES, 'UTF-8') ?>/imagens/Logo_sicav.png"
             alt="Sistema de Gerenciamento e Controle de Visitantes" class="login-logo">
         <hr class="bg-light">
         <form action="?page=login_submit" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-            <div class="mb-3">
+            <div class="mb-2">
                 <label for="text_usuario">Usuário</label>
                 <input type="text" id="text_usuario" name="text_usuario" class="form-control" required autocomplete="username">
             </div>
-            <div class="mb-3">
+            <div class="mb-2">
                 <label for="text_senha">Senha</label>
                 <input type="password" id="text_senha" name="text_senha" class="form-control" required autocomplete="current-password">
             </div>
             <div class="form-group">
-                <input type="submit" value="Entrar" class="btn btn-secondary w-100 mt-2">
+                <input type="submit" value="Entrar" class="btn btn-secondary w-100 mt-1">
             </div>
-            <p class="text-center text-muted small mt-3 mb-0">
+            <p class="text-center text-muted small mt-2 mb-0">
                 Esqueceu a senha? Contate o administrador.
             </p>
-            <p class="text-center small mt-2 mb-0">
+            <p class="text-center small mt-1 mb-0">
                 <a href="?page=limpar_sessao">Limpar sessão deste navegador</a>
             </p>
         </form>
         <!-- ERRO DE LOGIN -->
         <?php if (!empty($erro)) : ?>
-        <div class="alert alert-danger mt-3 text-center">
+        <div class="alert alert-danger mt-2 text-center">
             <?= htmlspecialchars($erro, ENT_QUOTES, 'UTF-8') ?>
         </div>
         <?php endif; ?>
         <!-- TIMEOUT -->
         <?php if ($timeout): ?>
         <div id="timeoutAlert"
-            class="alert alert-warning timeout-alert mt-3 text-center d-flex align-items-center justify-content-center gap-2">
+            class="alert alert-warning timeout-alert mt-2 text-center d-flex align-items-center justify-content-center gap-2">
             <span class="timeout-icon">⚠</span>
             <div>
                 <strong>Sessão Expirada</strong><br>
@@ -182,14 +199,14 @@ body > .footer .developer-name {
         </div>
         <?php endif; ?>
         <?php if ($concurrent): ?>
-        <div class="alert alert-warning mt-3 text-center">
+        <div class="alert alert-warning mt-2 text-center">
             <strong>Sessão encerrada automaticamente.</strong><br>
             Sua conta foi acessada em outro dispositivo e este navegador foi desconectado.
             Os cookies de acesso foram limpos — entre novamente para continuar.
         </div>
         <?php endif; ?>
         <?php if ($sessionCleared): ?>
-        <div class="alert alert-info mt-3 text-center">
+        <div class="alert alert-info mt-2 text-center">
             Sessão limpa com sucesso. Faça login novamente.
         </div>
         <?php endif; ?>
