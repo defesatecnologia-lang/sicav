@@ -173,6 +173,13 @@ if ($page === 'logout') {
     exit;
 }
 
+// Recuperacao publica: deve rodar antes das validacoes de sessao, senao um
+// cookie invalido redirecionaria o usuario para o login antes da limpeza.
+if ($page === 'limpar_sessao') {
+    require_once __DIR__ . '/../scripts/limpar_sessao.php';
+    exit;
+}
+
 $time_left = verificarTimeout($isApi, $tempo_maximo);
 enforceUniqueSession($isApi);
 getCsrfToken();

@@ -10,6 +10,17 @@
  */
 
 /**
+ * Gerar senha temporaria aleatoria e segura (URL-safe).
+ * Usada no cadastro e na redefinicao de senha pela administracao.
+ *
+ * @param int $bytes Quantidade de bytes aleatorios (9 => 12 caracteres)
+ */
+function gerarSenhaTemporariaSegura(int $bytes = 9): string
+{
+    return rtrim(strtr(base64_encode(random_bytes($bytes)), '+/', '-_'), '=');
+}
+
+/**
  * Listar todos os usuários com informações básicas
  * 
  * @param database $dbConn Database connection object

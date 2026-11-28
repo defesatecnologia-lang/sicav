@@ -1,15 +1,11 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../inc/usuarios_helpers.php';
 
 $db = new database();
 $mensagem_erro = '';
 $mensagem_sucesso = '';
 $senhaTemporariaModal = null;
-
-function gerarSenhaTemporariaSegura(int $bytes = 9): string
-{
-    return rtrim(strtr(base64_encode(random_bytes($bytes)), '+/', '-_'), '=');
-}
 
 function registrarAuditoriaResetSenha(database $dbConn, int $adminId, object $usuarioAlvo): void
 {
@@ -274,6 +270,13 @@ document.addEventListener('DOMContentLoaded', function() {
         keyboard: false
     });
     modal.show();
+
+    const input = document.getElementById('tempPasswordValue');
+    if (input) {
+        input.addEventListener('focus', () => input.select());
+        input.focus();
+        input.select();
+    }
 
     modalEl.addEventListener('hidden.bs.modal', function() {
         const input = document.getElementById('tempPasswordValue');

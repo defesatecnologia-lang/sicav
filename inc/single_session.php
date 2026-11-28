@@ -207,20 +207,61 @@ function setLoginErrorAndRedirect(string $mensagem): void
     exit;
 }
 
+/**
+ * Nomes de cookie ja usados pelo sistema. O nome depende do protocolo detectado
+ * (config/app.php): HTTP usa PHPSESSID e HTTPS usa __Host-SID. Limpar os dois
+ * evita que um cookie antigo do outro protocolo continue voltando no login.
+ */
+function sessionCookieNames(): array
+{
+    $names = [session_name()];
+    foreach (['PHPSESSID', '__Host-SID'] as $name) {
+        if (!in_array($name, $names, true)) {
+            $names[] = $name;
+        }
+    }
+    return $names;
+}
+
+/**
+ * Expira todos os cookies de sessao conhecidos, inclusive a variante Secure.
+ * A variante Secure e enviada mesmo em HTTP para que o navegador possa remover
+ * um cookie __Host-SID deixado por um acesso HTTPS anterior.
+ */
+function expireSessionCookies(): void
+{
+    if (!ini_get('session.use_cookies')) {
+        return;
+    }
+
+    $params = session_get_cookie_params();
+    $path = (string) ($params['path'] ?? '/');
+    if ($path === '') {
+        $path = '/';
+    }
+    $domain = (string) ($params['domain'] ?? '');
+    $sameSite = (string) ($params['samesite'] ?? 'Lax');
+    if ($sameSite === '') {
+        $sameSite = 'Lax';
+    }
+
+    foreach (sessionCookieNames() as $name) {
+        foreach ([false, true] as $secure) {
+            setcookie($name, '', [
+                'expires' => time() - 42000,
+                'path' => $path,
+                'domain' => $domain,
+                'secure' => $secure,
+                'httponly' => true,
+                'samesite' => $sameSite,
+            ]);
+        }
+    }
+}
+
 function clearLocalSessionState(): void
 {
     $_SESSION = [];
-    if (ini_get('session.use_cookies')) {
-        $params = session_get_cookie_params();
-        setcookie(
-            session_name(),
-            '',
-            time() - 42000,
-            $params['path'],
-            $params['domain'],
-            $params['secure'],
-            $params['httponly']
-        );
-    }
+    expireSessionCookies();
     session_destroy();
 }

@@ -19,11 +19,15 @@ function inserirUsuario($dbConn) {
 
             $nome = trim($_POST['text_nome'] ?? '');
             $usuario = trim($_POST['text_usuario'] ?? '');
-            $senha = $_POST['text_senha'] ?? '';
             $nivel_acesso = $_POST['text_nivel_acesso'] ?? 'user';
 
-            if (empty($nome) || empty($usuario) || empty($senha)) {
+            if (empty($nome) || empty($usuario)) {
                 $_SESSION['erro_cadastro'] = 'Todos os campos são obrigatórios!';
+                header('Location: index.php?page=administracao');
+                exit;
+            }
+            if (!in_array($nivel_acesso, ['user', 'supervisor', 'admin'], true)) {
+                $_SESSION['erro_cadastro'] = 'Nível de acesso inválido!';
                 header('Location: index.php?page=administracao');
                 exit;
             }
@@ -39,7 +43,10 @@ function inserirUsuario($dbConn) {
                 exit;
             }
 
-            $senha_hash = password_hash($senha, PASSWORD_ARGON2ID);
+            // Senha temporaria gerada pelo sistema: o administrador so a ve
+            // uma vez, no modal exibido apos o cadastro.
+            $senhaTemporaria = gerarSenhaTemporariaSegura();
+            $senha_hash = password_hash($senhaTemporaria, PASSWORD_ARGON2ID);
 
             $sql = "INSERT INTO usuarios (nome, usuario, senha, nivel_acesso, senha_temporaria) VALUES (:nome, :usuario, :senha, :nivel_acesso, 1)";
             $params = [
@@ -48,11 +55,13 @@ function inserirUsuario($dbConn) {
                 ':senha' => $senha_hash,
                 ':nivel_acesso' => $nivel_acesso
             ];
-            
+
             $result = $dbConn->insert($sql, $params);
 
             if ($result['status'] === 'success') {
                 $_SESSION["status_cadastro"] = true;
+                $_SESSION['senha_temporaria_nova'] = $senhaTemporaria;
+                $_SESSION['novo_usuario_login'] = $usuario;
                 ob_end_clean();
                 header('Location: index.php?page=administracao');
                 exit;

@@ -32,6 +32,16 @@ class SessionTest extends TestCase
         $this->assertSame(hash('sha256', 'abc'), hashSessionToken('abc'));
     }
 
+    public function testSessionCookieNamesCoverBothProtocolVariants(): void
+    {
+        $names = sessionCookieNames();
+
+        $this->assertContains('PHPSESSID', $names);
+        $this->assertContains('__Host-SID', $names);
+        $this->assertContains(session_name(), $names);
+        $this->assertSame(array_values(array_unique($names)), $names);
+    }
+
     public function testRegisterUniqueSessionHashesTokenAndStoresSessionId(): void
     {
         $db = new FakeSessionDb();
