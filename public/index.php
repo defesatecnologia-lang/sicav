@@ -51,6 +51,14 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: camera=(self), microphone=(), geolocation=()');
 header('X-Frame-Options: SAMEORIGIN');
 
+// Paginas dinamicas (inclusive login e os redirects de erro) nao podem ficar
+// em cache: uma pagina de login antiga republica o CSRF antigo e esconde a
+// mensagem de erro apos o redirect, deixando o login preso em silencio.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Cache-Control: post-check=0, pre-check=0', false);
+header('Pragma: no-cache');
+header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+
 // HSTS apenas em HTTPS (dev HTTP nao deve enviar para nao quebrar a navegacao local)
 if (isHttpsRequest()) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
@@ -170,13 +178,6 @@ function enforceUniqueSession(bool $isApi = false): void
 
 if ($page === 'logout') {
     require_once __DIR__ . '/../scripts/logout.php';
-    exit;
-}
-
-// Recuperacao publica: deve rodar antes das validacoes de sessao, senao um
-// cookie invalido redirecionaria o usuario para o login antes da limpeza.
-if ($page === 'limpar_sessao') {
-    require_once __DIR__ . '/../scripts/limpar_sessao.php';
     exit;
 }
 

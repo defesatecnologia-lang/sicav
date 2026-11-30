@@ -5,7 +5,6 @@ return [
     'login', 
     'login_submit',
     'logout',
-    'limpar_sessao',
     'nao_autorizado',
     'administracao',
     'cadastroUsuario',
