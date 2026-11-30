@@ -35,11 +35,7 @@ assertContains($login, 'name="text_senha"', 'login tem campo senha');
 assertContains($login, 'name="csrf_token"', 'login tem csrf_token');
 assertContains($login, 'name="csrf_token" value="', 'csrf_token tem valor');
 assertContains($login, '<script', 'login inclui <script>');
-assertContains($login, '?page=limpar_sessao', 'login oferece limpeza de sessao');
-
-$cleared = httpGet(BASE_URL . '?page=limpar_sessao');
-assertContains($cleared, 'Sessão limpa com sucesso', 'limpar_sessao volta para o login com confirmacao');
-assertContains($cleared, 'name="csrf_token" value="', 'limpar_sessao gera novo csrf');
+$tests[] = [!str_contains($login, '?page=limpar_sessao'), 'login nao exibe o atalho de limpeza de sessao'];
 
 $body404 = @file_get_contents(__DIR__ . '/../../public/404.html');
 $tests[] = [$body404 !== false && stripos($body404, '<!doctype html>') !== false, '404.html eh HTML valido'];

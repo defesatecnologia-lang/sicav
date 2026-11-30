@@ -13,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 if (!validateCsrfToken($_POST['csrf_token'] ?? null)) {
+    logEvent('LOGIN_FAILURE', ['reason' => 'invalid_csrf']);
     setLoginErrorAndRedirect('Sessao invalida. Recarregue a pagina e tente novamente.');
 }
 
@@ -21,8 +22,7 @@ $senha = $_POST['text_senha'] ?? '';
 $ipAddress = getClientIp();
 
 if ($usuario === '' || $senha === '') {
-    header('Location: index.php?page=login');
-    exit;
+    setLoginErrorAndRedirect('Informe usuario e senha para entrar.');
 }
 
 $db = new database();

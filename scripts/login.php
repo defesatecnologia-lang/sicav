@@ -7,7 +7,6 @@ unset($_SESSION['error']);
 
 $timeout = isset($_GET['timeout']) && $_GET['timeout'] == 1;
 $concurrent = isset($_GET['concurrent']) && $_GET['concurrent'] == 1;
-$sessionCleared = isset($_GET['session_cleared']) && $_GET['session_cleared'] == 1;
 
 ?>
 <style nonce="<?= htmlspecialchars($GLOBALS['CSP_NONCE'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
@@ -177,9 +176,6 @@ body > .footer .developer-name {
             <p class="text-center text-muted small mt-2 mb-0">
                 Esqueceu a senha? Contate o administrador.
             </p>
-            <p class="text-center small mt-1 mb-0">
-                <a href="?page=limpar_sessao">Limpar sessão deste navegador</a>
-            </p>
         </form>
         <!-- ERRO DE LOGIN -->
         <?php if (!empty($erro)) : ?>
@@ -203,11 +199,6 @@ body > .footer .developer-name {
             <strong>Sessão encerrada automaticamente.</strong><br>
             Sua conta foi acessada em outro dispositivo e este navegador foi desconectado.
             Os cookies de acesso foram limpos — entre novamente para continuar.
-        </div>
-        <?php endif; ?>
-        <?php if ($sessionCleared): ?>
-        <div class="alert alert-info mt-2 text-center">
-            Sessão limpa com sucesso. Faça login novamente.
         </div>
         <?php endif; ?>
     </div>

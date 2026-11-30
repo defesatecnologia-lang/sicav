@@ -202,6 +202,11 @@ function finalizeLoginSession(database $db, object $usuario, ?callable $onError 
 
 function setLoginErrorAndRedirect(string $mensagem): void
 {
+    // finalizeLoginSession() pode chamar esta funcao depois de session_destroy();
+    // sem uma sessao ativa a mensagem seria descartada e o erro ficaria silencioso.
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
     $_SESSION['error'] = $mensagem;
     header('Location: index.php?page=login');
     exit;
