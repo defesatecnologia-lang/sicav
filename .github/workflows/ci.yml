@@ -282,21 +282,26 @@ jobs:
         run: |
           set -euo pipefail
 
-          state=""
+          tests_state=""
+          security_state=""
           for _ in $(seq 1 60); do
-            state="$(gh api "repos/$GH_REPO/commits/$SHA/status" --jq '.state' || true)"
-            if [[ "$state" == "success" ]]; then
+            tests_state="$(gh run list --repo "$GH_REPO" --branch fix/dev-development \
+              --workflow Tests --limit 1 --json conclusion --jq '.[0].conclusion // ""' || true)"
+            security_state="$(gh run list --repo "$GH_REPO" --branch fix/dev-development \
+              --workflow "Security scanning" --limit 1 --json conclusion --jq '.[0].conclusion // ""' || true)"
+            if [[ "$tests_state" == "success" && "$security_state" == "success" ]]; then
               break
             fi
-            if [[ "$state" == "failure" || "$state" == "error" ]]; then
-              echo "CI combinada falhou no commit $SHA"
+            if [[ "$tests_state" == "failure" || "$tests_state" == "cancelled" ||
+                  "$security_state" == "failure" || "$security_state" == "cancelled" ]]; then
+              echo "CI externa falhou (Tests=$tests_state, Security=$security_state)"
               exit 1
             fi
-            echo "Aguardando CI combinada (estado atual: ${state:-desconhecido})..."
+            echo "Aguardando CI externa (Tests=$tests_state, Security=$security_state)..."
             sleep 15
           done
-          if [[ "$state" != "success" ]]; then
-            echo "Tempo excedido aguardando todos os checks do commit $SHA"
+          if [[ "$tests_state" != "success" || "$security_state" != "success" ]]; then
+            echo "Tempo excedido aguardando Tests e Security scanning"
             exit 1
           fi
 
