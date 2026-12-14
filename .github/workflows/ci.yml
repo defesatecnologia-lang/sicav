@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   compose:
@@ -266,6 +267,55 @@ jobs:
           trivyignores: .trivyignore.yaml
           exit-code: "1"
           format: table
+
+  open-main-pr:
+    name: Abrir PR para main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/dev-development'
+    needs: [compose, lint, coverage, smoke, scan-app, scan-nginx, scan-base]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Criar ou preservar PR fix/dev-development -> main
+        run: |
+          set -euo pipefail
+
+          tests_state=""
+          security_state=""
+          for _ in $(seq 1 60); do
+            tests_state="$(gh run list --repo "$GH_REPO" --branch fix/dev-development \
+              --workflow Tests --limit 1 --json conclusion --jq '.[0].conclusion // ""' || true)"
+            security_state="$(gh run list --repo "$GH_REPO" --branch fix/dev-development \
+              --workflow "Security scanning" --limit 1 --json conclusion --jq '.[0].conclusion // ""' || true)"
+            if [[ "$tests_state" == "success" && "$security_state" == "success" ]]; then
+              break
+            fi
+            if [[ "$tests_state" == "failure" || "$tests_state" == "cancelled" ||
+                  "$security_state" == "failure" || "$security_state" == "cancelled" ]]; then
+              echo "CI externa falhou (Tests=$tests_state, Security=$security_state)"
+              exit 1
+            fi
+            echo "Aguardando CI externa (Tests=$tests_state, Security=$security_state)..."
+            sleep 15
+          done
+          if [[ "$tests_state" != "success" || "$security_state" != "success" ]]; then
+            echo "Tempo excedido aguardando Tests e Security scanning"
+            exit 1
+          fi
+
+          existing="$(gh pr list --repo "$GH_REPO" --state open \
+            --head fix/dev-development --base main --json number --jq '.[0].number' || true)"
+          if [[ -n "$existing" ]]; then
+            echo "PR ja existente: #$existing"
+            exit 0
+          fi
+          gh pr create --repo "$GH_REPO" \
+            --base main \
+            --head fix/dev-development \
+            --title "Deploy: fix/dev-development -> main" \
+            --body "PR criada automaticamente depois que todos os checks da CI passaram. O merge em main publica as imagens no GHCR; o deploy no servidor continua manual via scripts/deploy_sicav.sh --images."
 
   # O phpMyAdmin nao entra no gate de producao: ele existe apenas no
   # docker-compose.dev.yml e nao e publicado no deploy. A validacao do override
