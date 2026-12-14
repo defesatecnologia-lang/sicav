@@ -19,10 +19,20 @@ class Database
         // PHP 8.5 renomeou PDO::MYSQL_ATTR_INIT_COMMAND para
         // Pdo\Mysql::ATTR_INIT_COMMAND. Usa o novo quando disponivel para
         // evitar a deprecation, mantendo compatibilidade com PHP 8.4.
-        $initCommand = defined('Pdo\\Mysql::ATTR_INIT_COMMAND')
-            ? (int) constant('Pdo\\Mysql::ATTR_INIT_COMMAND')
-            : PDO::MYSQL_ATTR_INIT_COMMAND;
-        $options[$initCommand] = "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci";
+        // Sem pdo_mysql (ex.: PHP local de desenvolvimento) nenhum dos dois
+        // existe: avaliar PDO::MYSQL_ATTR_INIT_COMMAND sem a guarda disparava
+        // "Undefined constant" (Error) antes do PDOException "could not find
+        // driver". Nesse caso a opcao e omitida e o construtor do PDO falha
+        // com a mensagem correta do driver ausente.
+        $initCommand = null;
+        if (defined('Pdo\\Mysql::ATTR_INIT_COMMAND')) {
+            $initCommand = (int) constant('Pdo\\Mysql::ATTR_INIT_COMMAND');
+        } elseif (defined('PDO::MYSQL_ATTR_INIT_COMMAND')) {
+            $initCommand = (int) constant('PDO::MYSQL_ATTR_INIT_COMMAND');
+        }
+        if ($initCommand !== null) {
+            $options[$initCommand] = "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci";
+        }
 
         $this->pdo = new PDO(
             'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',

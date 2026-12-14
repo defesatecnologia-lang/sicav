@@ -27,7 +27,78 @@ function ensureUserSessionsTable(database $db): void
 
     $result = $db->select("SELECT 1 FROM user_sessions LIMIT 1");
     if (($result['status'] ?? '') !== 'success') {
-        throw new RuntimeException('Tabela user_sessions indisponivel. Execute a migracao de banco.');
+        // Auto-recuperacao: o migrate.php roda no boot do app Docker, mas nao
+        // roda quando o sistema e servido fora do entrypoint (php -S/Apache
+        // direto) ou quando o banco foi restaurado de um backup anterior a
+        // esta tabela. Sem o create, finalizeLoginSession() aborta TODO login
+        // com "Falha de configuracao de seguranca" mesmo com a senha correta.
+        // A DDL abaixo e a mesma de docker/migrate.php (CREATE TABLE IF NOT
+        // EXISTS e idempotente). Se o banco do app nao tiver permissao de DDL
+        // ou a FK falhar, o SELECT de conferencia continua falhando e a
+        // excecao original e lancada (fail-closed, erro real fica no log).
+        error_log('Tabela user_sessions indisponivel; tentando criar (mesma DDL do migrate.php).');
+        try {
+            $db->query(
+                "CREATE TABLE IF NOT EXISTS user_sessions (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    usuario_id INT NOT NULL UNIQUE,
+                    session_token_hash CHAR(64) NOT NULL,
+                    session_id VARCHAR(128) NOT NULL,
+                    ip_address VARCHAR(45) NOT NULL,
+                    user_agent VARCHAR(255) NOT NULL,
+                    active TINYINT(1) NOT NULL DEFAULT 1,
+                    last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    expires_at DATETIME NULL,
+                    last_activity_at DATETIME NULL,
+                    revoked_at DATETIME NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    CONSTRAINT fk_user_sessions_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+                    INDEX idx_user_sessions_active (active),
+                    INDEX idx_user_sessions_expires (expires_at),
+                    INDEX idx_user_sessions_updated_at (updated_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+        } catch (Throwable $e) {
+            error_log('Falha ao criar tabela user_sessions: ' . $e->getMessage());
+        }
+
+        $result = $db->select("SELECT 1 FROM user_sessions LIMIT 1");
+        if (($result['status'] ?? '') !== 'success') {
+            throw new RuntimeException('Tabela user_sessions indisponivel. Execute a migracao de banco.');
+        }
+    }
+
+    // Schema antigo: a tabela existe (SELECT 1 passa) mas sem as colunas de
+    // expiracao/revogacao. O INSERT de registerUniqueSession() falhava em
+    // silencio e o login seguinte era derrubado como "sessao concorrente".
+    // Completa as colunas que faltam, com os mesmos ALTERs do migrate.php.
+    try {
+        $colResult = $db->select("SHOW COLUMNS FROM user_sessions");
+        $fields = [];
+        foreach (($colResult['data'] ?? []) as $row) {
+            $field = $row->Field ?? null;
+            if (is_string($field) && $field !== '') {
+                $fields[] = $field;
+            }
+        }
+        if ($fields !== []) {
+            $missingColumns = [
+                'expires_at' => "ALTER TABLE user_sessions ADD COLUMN expires_at DATETIME NULL AFTER last_seen",
+                'last_activity_at' => "ALTER TABLE user_sessions ADD COLUMN last_activity_at DATETIME NULL AFTER expires_at",
+                'revoked_at' => "ALTER TABLE user_sessions ADD COLUMN revoked_at DATETIME NULL AFTER last_activity_at",
+            ];
+            foreach ($missingColumns as $column => $alter) {
+                if (!in_array($column, $fields, true)) {
+                    $alterResult = $db->query($alter);
+                    if (($alterResult['status'] ?? '') !== 'success') {
+                        error_log("Nao foi possivel adicionar a coluna {$column} em user_sessions; execute docker/migrate.php.");
+                    }
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('Falha ao conferir colunas de user_sessions: ' . $e->getMessage());
     }
 
     $checked = true;
@@ -42,7 +113,15 @@ function registerUniqueSession(database $db, int $usuarioId, string $token): voi
 {
     ensureUserSessionsTable($db);
 
-    $db->insert(
+    // :expires e :expires_update sao placeholders distintos de proposito:
+    // com prepares nativos do PDO/MySQL o mesmo placeholder nomeado nao pode
+    // ser reutilizado na mesma sentencia (SQLSTATE HY093).
+    // O resultado do insert e conferido: Database::insert() captura o
+    // PDOException e devolve status=error (o erro real ja foi para o log).
+    // Ignora-lo registrava uma sessao PHP valida sem linha em user_sessions;
+    // a requisicao seguinte era derrubada por enforceUniqueSession() como
+    // login concorrente, sem nenhuma explicacao no login.
+    $result = $db->insert(
         "INSERT INTO user_sessions (usuario_id, session_token_hash, session_id, ip_address, user_agent, active, last_seen, expires_at, last_activity_at)
          VALUES (:usuario_id, :session_token_hash, :session_id, :ip_address, :user_agent, 1, NOW(), DATE_ADD(NOW(), INTERVAL :expires SECOND), NOW())
          ON DUPLICATE KEY UPDATE
@@ -53,7 +132,7 @@ function registerUniqueSession(database $db, int $usuarioId, string $token): voi
              active = 1,
              revoked_at = NULL,
              last_seen = NOW(),
-             expires_at = DATE_ADD(NOW(), INTERVAL :expires SECOND),
+             expires_at = DATE_ADD(NOW(), INTERVAL :expires_update SECOND),
              last_activity_at = NOW(),
              updated_at = CURRENT_TIMESTAMP",
         [
@@ -63,8 +142,13 @@ function registerUniqueSession(database $db, int $usuarioId, string $token): voi
             ':ip_address' => getSessionClientIp(),
             ':user_agent' => getSessionUserAgent(),
             ':expires' => (int) SESSION_ABSOLUTE_LIFETIME,
+            ':expires_update' => (int) SESSION_ABSOLUTE_LIFETIME,
         ]
     );
+
+    if (($result['status'] ?? '') !== 'success') {
+        throw new RuntimeException('Falha ao registrar sessao unica no banco.');
+    }
 }
 
 function invalidateUniqueSession(database $db, int $usuarioId, ?string $token = null): void
