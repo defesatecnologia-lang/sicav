@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../inc/api_bootstrap.php';
 require_once __DIR__ . '/../inc/rate_limit.php';
+require_once __DIR__ . '/../inc/foto_helpers.php';
 
 apiRequireEndpointAccess();
 
@@ -25,8 +26,8 @@ try {
     if ($result['status'] === 'success' && count($result['data']) > 0) {
         $foto = $result['data'][0]->foto_caminho ?? null;
         if ($foto) {
-            $fotoPath = __DIR__ . '/../' . $foto;
-            if (file_exists($fotoPath) && isValidImage($fotoPath)) {
+            $fotoPath = resolverFotoSegura((string) $foto, __DIR__ . '/../fotos_visitantes');
+            if ($fotoPath !== null && is_file($fotoPath) && isValidImage($fotoPath)) {
                 $ext = strtolower((string) pathinfo($fotoPath, PATHINFO_EXTENSION));
                 header('Content-Type: ' . mapImageMimeByExtension($ext));
                 readfile($fotoPath);

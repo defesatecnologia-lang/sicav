@@ -12,6 +12,31 @@ if (!defined('MAX_IMAGE_BYTES')) {
     define('MAX_IMAGE_BYTES', 5 * 1024 * 1024);
 }
 
+function resolverFotoSegura(string $foto, string $fotosDir): ?string
+{
+    if (!preg_match('/\Afotos_visitantes\/[A-Za-z0-9._-]+\z/D', $foto)) {
+        return null;
+    }
+
+    $rootReal = realpath($fotosDir);
+    if ($rootReal === false) {
+        return null;
+    }
+
+    $nomeArquivo = substr($foto, strlen('fotos_visitantes/'));
+    $candidato = realpath(rtrim($rootReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $nomeArquivo);
+    if ($candidato === false) {
+        return null;
+    }
+
+    $prefixo = rtrim($rootReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    if (!str_starts_with($candidato, $prefixo)) {
+        return null;
+    }
+
+    return $candidato;
+}
+
 function salvarFotoBase64(string $imageData, string $fotosDir): ?string
 {
     if ($imageData === '') {
