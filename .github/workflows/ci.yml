@@ -315,7 +315,7 @@ jobs:
             --base main \
             --head fix/dev-development \
             --title "Deploy: fix/dev-development -> main" \
-            --body "PR criada automaticamente depois que todos os checks da CI passaram. O merge em main publica as imagens no GHCR e executa o CD no runner self-hosted do servidor."
+            --body "PR criada automaticamente depois que todos os checks da CI passaram. O merge em main publica as imagens no GHCR; o deploy no servidor continua manual via scripts/deploy_sicav.sh --images."
 
   # O phpMyAdmin nao entra no gate de producao: ele existe apenas no
   # docker-compose.dev.yml e nao e publicado no deploy. A validacao do override

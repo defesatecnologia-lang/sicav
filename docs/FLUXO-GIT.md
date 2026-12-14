@@ -64,24 +64,13 @@ fix/<assunto>  ──PR──▶  fix/dev-development  ──PR──▶  main  
 
 ## Deploy em produção
 
-O deploy é feito **somente após merge em `main`**. O workflow
-`.github/workflows/deploy.yml` publica no GHCR:
+Após o merge em `main`, o workflow `.github/workflows/deploy.yml` publica no GHCR:
 
 - `ghcr.io/defesatecnologia-lang/sicav-app:<sha>`
 - `ghcr.io/defesatecnologia-lang/sicav-nginx:<sha>`
 - `ghcr.io/defesatecnologia-lang/sicav-mysql:<sha>`
 
-Depois, o job de deploy usa um runner GitHub Actions self-hosted registrado no
-servidor com as labels `self-hosted` e `sicav`. O runner deve ter Docker,
-Docker Compose e acesso ao diretório `/opt/sistema-visitantes`, além de acesso
-de leitura aos pacotes GHCR. O `.env` real permanece no servidor e não é enviado
-ao repositório.
-
-Para instalar o runner, use o procedimento fornecido pelo GitHub em
-**Settings > Actions > Runners > New self-hosted runner** no Linux do servidor.
-Registre o nome e a label `sicav` antes do primeiro deploy.
-
-O deploy pode ser repetido manualmente no servidor:
+Não existe deploy automático no servidor. A equipe acessa o servidor e executa:
 
 ```bash
 cd /opt/sistema-visitantes

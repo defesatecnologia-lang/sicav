@@ -1,4 +1,4 @@
-name: Deploy production
+name: Publish production images
 
 on:
   push:
@@ -41,29 +41,3 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/${{ matrix.package }}:${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/${{ matrix.package }}:latest
-
-  deploy:
-    name: Deploy no servidor
-    needs: publish
-    runs-on: [self-hosted, sicav]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Login no GHCR
-        shell: bash
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          echo "$GHCR_TOKEN" | docker login ghcr.io \
-            --username "${{ github.actor }}" --password-stdin
-
-      - name: Pull e deploy
-        shell: bash
-        env:
-          SICAV_APP_IMAGE: ghcr.io/${{ github.repository_owner }}/sicav-app:${{ github.sha }}
-          SICAV_NGINX_IMAGE: ghcr.io/${{ github.repository_owner }}/sicav-nginx:${{ github.sha }}
-          SICAV_DB_IMAGE: ghcr.io/${{ github.repository_owner }}/sicav-mysql:${{ github.sha }}
-        run: ./scripts/deploy_sicav.sh --images
