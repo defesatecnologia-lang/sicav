@@ -597,6 +597,8 @@ Os checks rodam no GitHub Actions a cada push em `main` e em
 | `ci.yml` — Cobertura | PHPUnit com PCOV e upload do `clover.xml` como artifact |
 | `ci.yml` — Smoke | Build e subida de `db + app + nginx` (dados em dirs temporários do runner), espera o banco ficar `healthy`, valida HTTP na porta 3000 e confere que o `X-Request-ID` do nginx aparece no evento de auditoria do PHP com o mesmo IP de cliente |
 | `ci.yml` — Scan (Trivy) | Scanner de vulnerabilidades nas imagens de produção (`app`, `nginx` e MySQL atualizado no build), falhando em `HIGH`/`CRITICAL` (`--ignore-unfixed`) |
+| `ci.yml` — PR automática | Depois que os checks da branch `fix/dev-development` ficam verdes, cria ou mantém um PR aberto para `main` |
+| `deploy.yml` | Em push de `main`, publica `sicav-app`, `sicav-nginx` e `sicav-mysql` no GHCR e executa o deploy no runner self-hosted |
 | `codeql.yml` | Code scanning: CodeQL para JavaScript/TypeScript e GitHub Actions; PHPStan (SARIF) e Psalm taint analysis (SARIF) para PHP — o CodeQL não oferece mais análise de PHP |
 | `tag.yml` | A cada merge em `main`, cria a próxima tag `vX.Y.Z` (`v1.0.0` na primeira): patch por padrão, `minor`/`major` quando o PR tem essa label, e publica a Release no GitHub |
 | `release.yml` | Cria a release no GitHub para tags `v*.*.*` enviadas manualmente (tags criadas com `GITHUB_TOKEN` não disparam outros workflows) |

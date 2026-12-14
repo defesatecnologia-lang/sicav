@@ -5,13 +5,24 @@
 # placeholder ou com o drive de dados fora do ar.
 #
 # Uso:
-#   ./scripts/deploy.sh            # producao
-#   ./scripts/deploy.sh --dev      # testes locais (preflight relaxado)
+#   ./scripts/deploy_sicav.sh            # producao via imagens GHCR
+#   ./scripts/deploy_sicav.sh --dev      # desenvolvimento/build local
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+
+DEPLOY_MODE="images"
+if [[ "${1:-}" == "--dev" ]]; then
+    DEPLOY_MODE="build"
+elif [[ "${1:-}" == "--images" ]]; then
+    DEPLOY_MODE="images"
+elif [[ -n "${1:-}" ]]; then
+    echo "ERRO: argumento invalido: $1" >&2
+    echo "Uso: scripts/deploy_sicav.sh [--images|--dev]" >&2
+    exit 1
+fi
 
 # shellcheck source=scripts/lib/version.sh
 source "$ROOT/scripts/lib/version.sh"
@@ -30,7 +41,11 @@ fi
 echo "--> Usando configuracao existente: $ENV_FILE (nao sera copiada nem alterada)"
 
 echo "--> Preflight..."
-"$ROOT/scripts/preflight.sh" "${1:-}"
+if [[ "$DEPLOY_MODE" == "build" ]]; then
+    "$ROOT/scripts/preflight.sh" --dev
+else
+    "$ROOT/scripts/preflight.sh"
+fi
 
 # A tag de release e criada pelo workflow tag.yml no merge em main. Busca-a
 # antes de subir para que o badge do rodape reflita a versao publicada.
@@ -42,8 +57,15 @@ if [[ -n "${VISITORPASS_APP_VERSION+x}" ]]; then
     echo "--> Versao exibida no rodape: $VISITORPASS_APP_VERSION"
 fi
 
-echo "--> Build e subida da stack..."
-docker compose -f "$ROOT/docker-compose.yml" up -d --build --remove-orphans
+if [[ "$DEPLOY_MODE" == "images" ]]; then
+    echo "--> Pull das imagens publicadas no GHCR..."
+    docker compose -f "$ROOT/docker-compose.yml" pull app nginx db
+    echo "--> Subida da stack usando imagens..."
+    docker compose -f "$ROOT/docker-compose.yml" up -d --no-build --remove-orphans
+else
+    echo "--> Build local e subida da stack..."
+    docker compose -f "$ROOT/docker-compose.yml" up -d --build --remove-orphans
+fi
 
 # O entrypoint grava /tmp/migration-ok somente se migrate.php terminou sem erro.
 migration_ok() {

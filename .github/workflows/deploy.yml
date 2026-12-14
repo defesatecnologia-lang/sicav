@@ -1,0 +1,69 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    name: Publicar imagens GHCR
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - package: sicav-app
+            dockerfile: Dockerfile
+          - package: sicav-nginx
+            dockerfile: docker/nginx.Dockerfile
+          - package: sicav-mysql
+            dockerfile: docker/mysql.Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build e push ${{ matrix.package }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.package }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.package }}:latest
+
+  deploy:
+    name: Deploy no servidor
+    needs: publish
+    runs-on: [self-hosted, sicav]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Login no GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            --username "${{ github.actor }}" --password-stdin
+
+      - name: Pull e deploy
+        shell: bash
+        env:
+          SICAV_APP_IMAGE: ghcr.io/${{ github.repository_owner }}/sicav-app:${{ github.sha }}
+          SICAV_NGINX_IMAGE: ghcr.io/${{ github.repository_owner }}/sicav-nginx:${{ github.sha }}
+          SICAV_DB_IMAGE: ghcr.io/${{ github.repository_owner }}/sicav-mysql:${{ github.sha }}
+        run: ./scripts/deploy_sicav.sh --images

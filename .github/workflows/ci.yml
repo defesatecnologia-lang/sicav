@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   compose:
@@ -266,6 +267,50 @@ jobs:
           trivyignores: .trivyignore.yaml
           exit-code: "1"
           format: table
+
+  open-main-pr:
+    name: Abrir PR para main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/dev-development'
+    needs: [compose, lint, coverage, smoke, scan-app, scan-nginx, scan-base]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Criar ou preservar PR fix/dev-development -> main
+        run: |
+          set -euo pipefail
+
+          state=""
+          for _ in $(seq 1 60); do
+            state="$(gh api "repos/$GH_REPO/commits/$SHA/status" --jq '.state' || true)"
+            if [[ "$state" == "success" ]]; then
+              break
+            fi
+            if [[ "$state" == "failure" || "$state" == "error" ]]; then
+              echo "CI combinada falhou no commit $SHA"
+              exit 1
+            fi
+            echo "Aguardando CI combinada (estado atual: ${state:-desconhecido})..."
+            sleep 15
+          done
+          if [[ "$state" != "success" ]]; then
+            echo "Tempo excedido aguardando todos os checks do commit $SHA"
+            exit 1
+          fi
+
+          existing="$(gh pr list --repo "$GH_REPO" --state open \
+            --head fix/dev-development --base main --json number --jq '.[0].number' || true)"
+          if [[ -n "$existing" ]]; then
+            echo "PR ja existente: #$existing"
+            exit 0
+          fi
+          gh pr create --repo "$GH_REPO" \
+            --base main \
+            --head fix/dev-development \
+            --title "Deploy: fix/dev-development -> main" \
+            --body "PR criada automaticamente depois que todos os checks da CI passaram. O merge em main publica as imagens no GHCR e executa o CD no runner self-hosted do servidor."
 
   # O phpMyAdmin nao entra no gate de producao: ele existe apenas no
   # docker-compose.dev.yml e nao e publicado no deploy. A validacao do override

@@ -20,6 +20,7 @@
 #   NGINX_PORT  - porta externa do sistema (default: 3000)
 services:
   app:
+    image: ${SICAV_APP_IMAGE:-sicav-app:local}
     build:
       context: .
       dockerfile: Dockerfile
@@ -96,10 +97,10 @@ services:
     # Build local sobre a imagem oficial fixada por digest (docker/nginx.Dockerfile)
     # para aplicar as atualizacoes de seguranca do Alpine (ex.: libxslt).
     # Atualizar o digest via ./scripts/pin-images.sh --apply
+    image: ${SICAV_NGINX_IMAGE:-sicav-nginx:local}
     build:
       context: .
       dockerfile: docker/nginx.Dockerfile
-    image: sicav-nginx:local
     ports:
       # Unica porta publicada no host (producao: http://10.10.10.208:3000)
       - "${NGINX_PORT:-3000}:80"
@@ -135,10 +136,10 @@ services:
 
   db:
     # Atualiza pacotes do Oracle Linux sobre a imagem oficial fixada por digest.
+    image: ${SICAV_DB_IMAGE:-sicav-mysql:local}
     build:
       context: .
       dockerfile: docker/mysql.Dockerfile
-    image: sicav-mysql:local
     command: --log-bin-trust-function-creators=1
     environment:
       # Senhas obrigatorias: sem fallback de desenvolvimento em producao.

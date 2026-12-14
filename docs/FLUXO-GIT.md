@@ -51,8 +51,9 @@ fix/<assunto>  ──PR──▶  fix/dev-development  ──PR──▶  main  
 
 4. Após revisão e CI verde, faça o merge. A branch temporária é excluída.
 
-5. Quando o conjunto de mudanças estiver validado em desenvolvimento, abra um
-   PR de `fix/dev-development` para `main`:
+5. Quando todos os jobs do workflow `Infra` passarem em
+   `fix/dev-development`, o workflow cria (ou mantém) automaticamente um PR para
+   `main`. Quando não houver PR existente, ele pode ser aberto manualmente:
 
    ```bash
    gh pr create --base main --head fix/dev-development --fill
@@ -63,22 +64,28 @@ fix/<assunto>  ──PR──▶  fix/dev-development  ──PR──▶  main  
 
 ## Deploy em produção
 
-O deploy é feito **somente a partir de `main`**, no servidor:
+O deploy é feito **somente após merge em `main`**. O workflow
+`.github/workflows/deploy.yml` publica no GHCR:
+
+- `ghcr.io/defesatecnologia-lang/sicav-app:<sha>`
+- `ghcr.io/defesatecnologia-lang/sicav-nginx:<sha>`
+- `ghcr.io/defesatecnologia-lang/sicav-mysql:<sha>`
+
+Depois, o job de deploy usa um runner GitHub Actions self-hosted registrado no
+servidor com as labels `self-hosted` e `sicav`. O runner deve ter Docker,
+Docker Compose e acesso ao diretório `/opt/sistema-visitantes`, além de acesso
+de leitura aos pacotes GHCR. O `.env` real permanece no servidor e não é enviado
+ao repositório.
+
+Para instalar o runner, use o procedimento fornecido pelo GitHub em
+**Settings > Actions > Runners > New self-hosted runner** no Linux do servidor.
+Registre o nome e a label `sicav` antes do primeiro deploy.
+
+O deploy pode ser repetido manualmente no servidor:
 
 ```bash
 cd /opt/sistema-visitantes
-
-# 1. Backup do banco e das fotos
-# 2. Atualize o código
-git switch main
-git pull --ff-only origin main
-
-# 3. Rebuild e suba a stack
-docker compose up -d --build
-
-# 4. Verifique a aplicação
-docker compose ps
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/
+./scripts/deploy_sicav.sh --images
 ```
 
 ## Versionamento e tags
