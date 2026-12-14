@@ -77,6 +77,10 @@ cd /opt/sistema-visitantes
 ./scripts/deploy_sicav.sh --images
 ```
 
+O script usa `:latest` por padrão. Para usar uma versão exata, defina no `.env`
+do servidor `SICAV_APP_IMAGE`, `SICAV_NGINX_IMAGE` e `SICAV_DB_IMAGE` com as tags
+publicadas pelo workflow. A forma mais simples é atualizar para `:latest`.
+
 ## Versionamento e tags
 
 Cada versão publicada em produção recebe uma tag anotada no formato

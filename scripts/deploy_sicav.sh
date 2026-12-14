@@ -58,6 +58,9 @@ if [[ -n "${VISITORPASS_APP_VERSION+x}" ]]; then
 fi
 
 if [[ "$DEPLOY_MODE" == "images" ]]; then
+    export SICAV_APP_IMAGE="${SICAV_APP_IMAGE:-ghcr.io/defesatecnologia-lang/sicav-app:latest}"
+    export SICAV_NGINX_IMAGE="${SICAV_NGINX_IMAGE:-ghcr.io/defesatecnologia-lang/sicav-nginx:latest}"
+    export SICAV_DB_IMAGE="${SICAV_DB_IMAGE:-ghcr.io/defesatecnologia-lang/sicav-mysql:latest}"
     echo "--> Pull das imagens publicadas no GHCR..."
     docker compose -f "$ROOT/docker-compose.yml" pull app nginx db
     echo "--> Subida da stack usando imagens..."
