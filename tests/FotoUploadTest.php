@@ -108,4 +108,25 @@ class FotoUploadTest extends TestCase
         $this->assertMatchesRegularExpression('#^fotos_visitantes/visitante_[0-9a-f]+\.[0-9a-f]+_[0-9]{10}\.png$#', $path);
         $this->assertStringNotContainsString('/../', $path);
     }
+
+    public function testResolveSafePhotoAcceptsFileInsidePhotosDirectory(): void
+    {
+        $file = $this->tmpDir . '/visitante_123.png';
+        file_put_contents($file, 'test');
+
+        $resolved = resolverFotoSegura('fotos_visitantes/visitante_123.png', $this->tmpDir);
+
+        $this->assertSame(realpath($file), $resolved);
+    }
+
+    public function testResolveSafePhotoRejectsTraversalAndOutsidePaths(): void
+    {
+        $outside = dirname($this->tmpDir) . '/secret.png';
+        file_put_contents($outside, 'test');
+
+        $this->assertNull(resolverFotoSegura('fotos_visitantes/../secret.png', $this->tmpDir));
+        $this->assertNull(resolverFotoSegura('public/imagens/avatar.png', $this->tmpDir));
+
+        @unlink($outside);
+    }
 }
