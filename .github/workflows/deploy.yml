@@ -1,22 +1,99 @@
-name: Publish production images
+name: CD
 
-# Publica no GHCR somente a(s) imagem(ns) afetada(s) pelo push:
+# Publica as imagens de producao no GHCR somente depois que os tres
+# workflows de CI (Tests, Infra, Security scanning) terminarem verdes
+# no MESMO commit da main (mesmo padrao do sigmon: acionado por
+# workflow_run). Cada workflow que termina dispara este CD; o job "gate"
+# conferindo os tres evita publicar antes da hora e o skip por tag de SHA
+# torna as execucoes repetidas inofensivas.
+#
+# Publicacao por imagem afetada (before..sha):
 # - sicav-app: qualquer mudanca que nao seja exclusiva de nginx/mysql
 #   (o contexto de build e o repositorio inteiro).
 # - sicav-nginx / sicav-mysql: somente quando o Dockerfile delas muda
 #   (a configuracao do nginx e bind mount em runtime, nao vai na imagem).
-# Isso evita gerar/recriar imagens de infraestrutura a cada release de app.
+#
+# O deploy no servidor continua manual: scripts/deploy_sicav.sh.
 on:
-  push:
+  workflow_run:
+    workflows: ["Tests", "Infra", "Security scanning"]
+    types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: 'Publicar as tres imagens mesmo sem mudancas nelas'
+        type: boolean
+        default: false
+
+# Serializa execucoes (tres workflows disparam este CD para o mesmo SHA):
+# sem cancelamento, a run seguinte apenas confirma o skip por tag existente.
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
 
 permissions:
   contents: read
   packages: write
 
 jobs:
+  gate:
+    name: Gate - CI verde no commit
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    outputs:
+      proceed: ${{ steps.gate.outputs.proceed }}
+      head_sha: ${{ steps.gate.outputs.head_sha }}
+    steps:
+      - id: gate
+        name: Conferir Tests, Infra e Security scanning no SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          sha="$HEAD_SHA"
+          echo "head_sha=$sha" >> "$GITHUB_OUTPUT"
+
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            echo "Disparo manual: publicando sem gate."
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          bloqueado=0
+          for wf in "Tests" "Infra" "Security scanning"; do
+            # conclusion nula (run em andamento) vira PENDING; algum attempt
+            # verde valida o workflow (permite re-run apos flake).
+            concs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&per_page=100" \
+              --jq "[.workflow_runs[] | select(.name == \"$wf\" and .head_branch == \"main\") | (.conclusion // \"PENDING\")] | join(\",\")")"
+            if [[ -z "$concs" ]]; then
+              echo "AGUARDANDO: '$wf' sem run no SHA $sha"
+              bloqueado=1
+            elif [[ "$concs" == *success* ]]; then
+              echo "OK: '$wf' verde no SHA $sha ($concs)"
+            elif [[ "$concs" == *PENDING* ]]; then
+              echo "AGUARDANDO: '$wf' em andamento no SHA $sha ($concs)"
+              bloqueado=1
+            else
+              echo "BLOQUEADO: '$wf' concluido sem sucesso no SHA $sha ($concs)"
+              bloqueado=1
+            fi
+          done
+
+          if [[ "$bloqueado" -ne 0 ]]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   changes:
     name: Detectar imagens afetadas
+    needs: gate
+    if: needs.gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.detect.outputs.app }}
@@ -26,33 +103,38 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ needs.gate.outputs.head_sha }}
 
       - id: detect
-        name: Comparar before..sha e marcar imagens
+        name: Comparar commit anterior e marcar imagens
         env:
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+          FORCE_ALL: ${{ inputs.force_all || 'false' }}
         run: |
           set -euo pipefail
-          zero="0000000000000000000000000000000000"
-          if [[ -z "${BEFORE:-}" || "$BEFORE" == "$zero" ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            echo "before invalido/ausente; publicando as tres imagens."
-            changed=$'Dockerfile\ndocker/nginx.Dockerfile\ndocker/mysql.Dockerfile'
-          else
-            changed=$(git diff --name-only "$BEFORE" "$AFTER")
-          fi
-          echo "Arquivos alterados:"
-          printf '%s\n' "$changed" | sed 's/^/  /'
           app=false; nginx=false; mysql=false
-          while IFS= read -r f; do
-            [[ -z "$f" ]] && continue
-            case "$f" in
-              docker/nginx.Dockerfile) nginx=true ;;
-              docker/mysql.Dockerfile) mysql=true ;;
-              .github/workflows/deploy.yml) app=true; nginx=true; mysql=true ;;
-              *) app=true ;;
-            esac
-          done <<< "$changed"
+
+          if [[ "$FORCE_ALL" == "true" ]]; then
+            echo "force_all: publicando as tres imagens."
+            app=true; nginx=true; mysql=true
+          elif ! before="$(git rev-parse "$HEAD_SHA^" 2>/dev/null)"; then
+            echo "Primeiro commit da main: publicando as tres imagens."
+            app=true; nginx=true; mysql=true
+          else
+            changed="$(git diff --name-only "$before" "$HEAD_SHA")"
+            echo "Arquivos alterados ($before..$HEAD_SHA):"
+            printf '%s\n' "$changed" | sed 's/^/  /'
+            while IFS= read -r f; do
+              [[ -z "$f" ]] && continue
+              case "$f" in
+                docker/nginx.Dockerfile) nginx=true ;;
+                docker/mysql.Dockerfile) mysql=true ;;
+                .github/workflows/deploy.yml) app=true; nginx=true; mysql=true ;;
+                *) app=true ;;
+              esac
+            done <<< "$changed"
+          fi
+
           printf 'app=%s nginx=%s mysql=%s\n' "$app" "$nginx" "$mysql"
           {
             echo "app=$app"
@@ -62,11 +144,13 @@ jobs:
 
   publish-app:
     name: Publicar sicav-app
-    needs: changes
+    needs: [gate, changes]
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.head_sha }}
 
       - name: Login no GHCR
         uses: docker/login-action@v3
@@ -75,23 +159,38 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - id: check
+        name: Verificar se a imagem do commit ja existe
+        env:
+          SHA: ${{ needs.gate.outputs.head_sha }}
+        run: |
+          if docker manifest inspect "ghcr.io/${{ github.repository_owner }}/sicav-app:${SHA}" >/dev/null 2>&1; then
+            echo "sicav-app:${SHA} ja publicada; pulando."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build e push sicav-app
+        if: steps.check.outputs.skip != 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/sicav-app:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/sicav-app:${{ needs.gate.outputs.head_sha }}
             ghcr.io/${{ github.repository_owner }}/sicav-app:latest
 
   publish-nginx:
     name: Publicar sicav-nginx
-    needs: changes
+    needs: [gate, changes]
     if: needs.changes.outputs.nginx == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.head_sha }}
 
       - name: Login no GHCR
         uses: docker/login-action@v3
@@ -100,23 +199,38 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - id: check
+        name: Verificar se a imagem do commit ja existe
+        env:
+          SHA: ${{ needs.gate.outputs.head_sha }}
+        run: |
+          if docker manifest inspect "ghcr.io/${{ github.repository_owner }}/sicav-nginx:${SHA}" >/dev/null 2>&1; then
+            echo "sicav-nginx:${SHA} ja publicada; pulando."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build e push sicav-nginx
+        if: steps.check.outputs.skip != 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
           file: docker/nginx.Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/sicav-nginx:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/sicav-nginx:${{ needs.gate.outputs.head_sha }}
             ghcr.io/${{ github.repository_owner }}/sicav-nginx:latest
 
   publish-mysql:
     name: Publicar sicav-mysql
-    needs: changes
+    needs: [gate, changes]
     if: needs.changes.outputs.mysql == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.head_sha }}
 
       - name: Login no GHCR
         uses: docker/login-action@v3
@@ -125,12 +239,25 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - id: check
+        name: Verificar se a imagem do commit ja existe
+        env:
+          SHA: ${{ needs.gate.outputs.head_sha }}
+        run: |
+          if docker manifest inspect "ghcr.io/${{ github.repository_owner }}/sicav-mysql:${SHA}" >/dev/null 2>&1; then
+            echo "sicav-mysql:${SHA} ja publicada; pulando."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build e push sicav-mysql
+        if: steps.check.outputs.skip != 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
           file: docker/mysql.Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/sicav-mysql:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/sicav-mysql:${{ needs.gate.outputs.head_sha }}
             ghcr.io/${{ github.repository_owner }}/sicav-mysql:latest
