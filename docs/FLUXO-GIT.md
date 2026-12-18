@@ -2,7 +2,8 @@
 
 Este documento define o fluxo oficial do repositório. O objetivo é manter
 `main` sempre pronta para produção, concentrar as mudanças em uma única branch
-de integração e registrar cada versão publicada com uma tag.
+de integração e registrar cada versão com uma tag. A publicação das imagens
+não atualiza o servidor: o deploy continua manual.
 
 ## Branches permanentes
 
@@ -26,7 +27,10 @@ Depois do merge, a branch temporária é excluída. O GitHub está configurado c
 ## Fluxo de uma mudança
 
 ```text
-fix/<assunto>  ──PR──▶  fix/dev-development  ──PR──▶  main  ──▶  deploy  ──▶  tag vX.Y.Z
+fix/<assunto> ──PR──▶ fix/dev-development ──PR──▶ main
+                                                  ├─▶ tag + Release automáticas
+                                                  ├─▶ imagens GHCR após CI verde
+                                                  └─▶ deploy manual
 ```
 
 1. Atualize a branch de integração:
@@ -93,7 +97,7 @@ publicadas pelo workflow. A forma mais simples é atualizar para `:latest`.
 
 ## Versionamento e tags
 
-Cada versão publicada em produção recebe uma tag anotada no formato
+Cada merge em `main` recebe automaticamente uma tag anotada no formato
 **SemVer**: `vMAJOR.MINOR.PATCH`.
 
 | Mudança | Incremento | Exemplo |
@@ -102,8 +106,12 @@ Cada versão publicada em produção recebe uma tag anotada no formato
 | Nova funcionalidade compatível | minor | `v1.0.1` → `v1.1.0` |
 | Mudança incompatível | major | `v1.1.0` → `v2.0.0` |
 
-Depois do deploy e da verificação pós-deploy, crie e publique a tag a partir da
-`main`:
+O workflow `tag.yml` incrementa patch por padrão; labels `minor` ou `major` no
+PR alteram o incremento. Ele também publica a Release do GitHub. O deploy
+continua manual, via `scripts/deploy_sicav.sh`, que busca a tag antes de subir
+o app para exibi-la no rodapé.
+
+Para criar uma tag manualmente em casos excepcionais:
 
 ```bash
 ./scripts/release.sh          # patch
@@ -114,8 +122,8 @@ Depois do deploy e da verificação pós-deploy, crie e publique a tag a partir 
 
 O script valida que você está na `main`, que a árvore está limpa e que o commit
 local é igual a `origin/main`. Em seguida cria a tag anotada e a envia para o
-GitHub. O workflow `.github/workflows/release.yml` gera automaticamente a
-release do GitHub para cada tag `v*.*.*`.
+GitHub. O workflow `.github/workflows/release.yml` cobre tags enviadas
+manualmente; tags automáticas são publicadas por `tag.yml`.
 
 Para listar as versões publicadas:
 
@@ -126,8 +134,8 @@ git tag -n
 
 ## Regras resumidas
 
-- `main` = produção; deploy somente a partir dela.
+- `main` = branch de produção; deploy manual somente a partir dela.
 - `fix/dev-development` = integração; todo trabalho passa por ela.
 - Branches de trabalho são temporárias e excluídas após o merge.
 - Toda promoção para `main` é feita por pull request.
-- Toda versão implantada em produção recebe uma tag `vX.Y.Z`.
+- Cada merge em `main` recebe uma tag `vX.Y.Z`; o deploy do servidor permanece manual.

@@ -284,7 +284,7 @@ function finalizeLoginSession(database $db, object $usuario, ?callable $onError 
     }
 }
 
-function setLoginErrorAndRedirect(string $mensagem): void
+function setLoginErrorAndRedirect(string $mensagem): never
 {
     // finalizeLoginSession() pode chamar esta funcao depois de session_destroy();
     // sem uma sessao ativa a mensagem seria descartada e o erro ficaria silencioso.
