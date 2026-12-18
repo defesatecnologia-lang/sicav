@@ -159,6 +159,40 @@ class SessionTest extends TestCase
         $this->assertStringContainsString('expires_at < NOW()', $db->deletes[0]['sql']);
     }
 
+    public function testRegisterUniqueSessionThrowsWhenInsertFails(): void
+    {
+        $db = new FakeSessionDb();
+        $db->insertStatus = 'error';
+
+        $this->expectException(RuntimeException::class);
+        registerUniqueSession($db, 7, 'token-qualquer');
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testEnsureUserSessionsTableRecreatesMissingTable(): void
+    {
+        // SELECT 1 falha na 1a vez (tabela ausente) e passa apos o CREATE:
+        // e o cenario do login barrado com "Falha de configuracao de
+        // seguranca" quando o banco nao passou pelo migrate.php.
+        $db = new FakeSessionDb();
+        $db->select1Failures = 1;
+        // error_log() em processo separado vira erro do PHPUnit; desvia p/ arquivo
+        // temporario do sistema (existe em qualquer ambiente, incl. CI).
+        $logFile = tempnam(sys_get_temp_dir(), 'phpunit-session-');
+        if ($logFile === false) {
+            $this->fail('Nao foi possivel criar o arquivo temporario de log.');
+        }
+        ini_set('error_log', $logFile);
+
+        registerUniqueSession($db, 7, 'token-recria-tabela');
+
+        $this->assertCount(1, $db->inserts);
+        $created = array_filter($db->selects, static fn (string $sql): bool => str_contains($sql, 'CREATE TABLE IF NOT EXISTS user_sessions'));
+        $this->assertNotEmpty($created, 'ensureUserSessionsTable deve recriar a tabela ausente');
+        @unlink($logFile);
+    }
+
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
     public function testFinalizeLoginSessionRegeneratesIdAndSetsUsuario(): void
@@ -191,6 +225,9 @@ class FakeSessionDb extends database
     public array $inserts = [];
     public array $updates = [];
     public array $deletes = [];
+    public array $selects = [];
+    public string $insertStatus = 'success';
+    public int $select1Failures = 0;
 
     public function __construct(private array $rows = [])
     {
@@ -198,13 +235,18 @@ class FakeSessionDb extends database
 
     public function select(string $sql, array $params = []): array
     {
+        $this->selects[] = $sql;
+        if (str_contains($sql, 'SELECT 1 FROM user_sessions') && $this->select1Failures > 0) {
+            $this->select1Failures--;
+            return ['status' => 'error', 'data' => []];
+        }
         return ['status' => 'success', 'data' => $this->rows];
     }
 
     public function insert(string $sql, array $params = []): array
     {
         $this->inserts[] = $params;
-        return ['status' => 'success'];
+        return ['status' => $this->insertStatus];
     }
 
     public function update(string $sql, array $params = []): array

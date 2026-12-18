@@ -131,3 +131,18 @@ vulnerabilities:
   - id: CVE-2026-97054
     statement: gosu nao executa servidor HTTP/1 nem chama net/http MaxBytesReader
     expired_at: 2027-02-28
+  - id: CVE-2026-97044
+    statement: gosu apenas troca de usuario; nao executa servidor HTTP nem resolve DNS
+    expired_at: 2027-02-28
+  - id: CVE-2026-97047
+    statement: gosu apenas troca de usuario; nao executa servidor HTTP nem le trailers
+    expired_at: 2027-02-28
+  - id: CVE-2026-97048
+    statement: gosu apenas troca de usuario; nao processa Content-Type de requisicoes HTTP
+    expired_at: 2027-02-28
+  - id: CVE-2026-97049
+    statement: gosu apenas troca de usuario; nao processa Content-Disposition de requisicoes HTTP
+    expired_at: 2027-02-28
+  - id: CVE-2026-97053
+    statement: gosu apenas troca de usuario; nao usa HTTPS nem proxy HTTP
+    expired_at: 2027-02-28

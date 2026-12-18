@@ -71,7 +71,14 @@ $_SESSION['ultima_renovacao'] = $now;
 if (!isset($_SESSION['last_regenerate']) || ($now - (int) $_SESSION['last_regenerate']) >= 300) {
     session_regenerate_id(true);
     $_SESSION['last_regenerate'] = $now;
-    registerUniqueSession($db, $usuarioId, $sessionToken);
+    // Diferente do login (fail-closed em finalizeLoginSession), falhar aqui
+    // so deixa a linha com o session_id antigo ate a proxima validacao, que
+    // o atualiza; nao derrubar a renovacao por isso (erro real ja vai ao log).
+    try {
+        registerUniqueSession($db, $usuarioId, $sessionToken);
+    } catch (Throwable $e) {
+        error_log('Falha ao atualizar sessao unica na renovacao: ' . $e->getMessage());
+    }
 }
 
 apiJsonResponse([
