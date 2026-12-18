@@ -177,14 +177,20 @@ class SessionTest extends TestCase
         // seguranca" quando o banco nao passou pelo migrate.php.
         $db = new FakeSessionDb();
         $db->select1Failures = 1;
-        // error_log() em processo separado vira erro do PHPUnit; desvia p/ arquivo.
-        ini_set('error_log', '/tmp/opencode/phpunit-session.log');
+        // error_log() em processo separado vira erro do PHPUnit; desvia p/ arquivo
+        // temporario do sistema (existe em qualquer ambiente, incl. CI).
+        $logFile = tempnam(sys_get_temp_dir(), 'phpunit-session-');
+        if ($logFile === false) {
+            $this->fail('Nao foi possivel criar o arquivo temporario de log.');
+        }
+        ini_set('error_log', $logFile);
 
         registerUniqueSession($db, 7, 'token-recria-tabela');
 
         $this->assertCount(1, $db->inserts);
         $created = array_filter($db->selects, static fn (string $sql): bool => str_contains($sql, 'CREATE TABLE IF NOT EXISTS user_sessions'));
         $this->assertNotEmpty($created, 'ensureUserSessionsTable deve recriar a tabela ausente');
+        @unlink($logFile);
     }
 
     #[RunInSeparateProcess]
