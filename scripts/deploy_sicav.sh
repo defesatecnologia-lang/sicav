@@ -5,7 +5,11 @@
 # placeholder ou com o drive de dados fora do ar.
 #
 # Uso:
-#   ./scripts/deploy_sicav.sh            # producao via imagens GHCR
+#   ./scripts/deploy_sicav.sh            # producao via imagens GHCR (somente o app)
+#   ./scripts/deploy_sicav.sh --with-infra
+#                                        # producao incluindo nginx e banco
+#                                        # (primeira subida ou mudanca nas
+#                                        # imagens de infraestrutura/digests)
 #   ./scripts/deploy_sicav.sh --dev      # desenvolvimento/build local
 
 set -euo pipefail
@@ -14,15 +18,23 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 DEPLOY_MODE="images"
-if [[ "${1:-}" == "--dev" ]]; then
-    DEPLOY_MODE="build"
-elif [[ "${1:-}" == "--images" ]]; then
-    DEPLOY_MODE="images"
-elif [[ -n "${1:-}" ]]; then
-    echo "ERRO: argumento invalido: $1" >&2
-    echo "Uso: scripts/deploy_sicav.sh [--images|--dev]" >&2
-    exit 1
-fi
+WITH_INFRA=0
+for arg in "$@"; do
+    case "$arg" in
+        --dev) DEPLOY_MODE="build" ;;
+        --images) DEPLOY_MODE="images" ;;
+        --with-infra) WITH_INFRA=1 ;;
+        *)
+            echo "ERRO: argumento invalido: $arg" >&2
+            echo "Uso: scripts/deploy_sicav.sh [--images] [--with-infra] [--dev]" >&2
+            exit 1
+            ;;
+    esac
+done
+# Servicos que devem ficar healthy ao final do deploy. Na rotina padrao
+# somente o app e atualizado (nginx/banco intocados); com --with-infra
+# a stack inteira e atualizada.
+SERVICES=(app nginx)
 
 # shellcheck source=scripts/lib/version.sh
 source "$ROOT/scripts/lib/version.sh"
@@ -61,10 +73,18 @@ if [[ "$DEPLOY_MODE" == "images" ]]; then
     export SICAV_APP_IMAGE="${SICAV_APP_IMAGE:-ghcr.io/defesatecnologia-lang/sicav-app:latest}"
     export SICAV_NGINX_IMAGE="${SICAV_NGINX_IMAGE:-ghcr.io/defesatecnologia-lang/sicav-nginx:latest}"
     export SICAV_DB_IMAGE="${SICAV_DB_IMAGE:-ghcr.io/defesatecnologia-lang/sicav-mysql:latest}"
-    echo "--> Pull das imagens publicadas no GHCR..."
-    docker compose -f "$ROOT/docker-compose.yml" pull app nginx db
-    echo "--> Subida da stack usando imagens..."
-    docker compose -f "$ROOT/docker-compose.yml" up -d --no-build --remove-orphans
+    if [[ "$WITH_INFRA" == "1" ]]; then
+        echo "--> Pull de todas as imagens publicadas no GHCR (app, nginx, db)..."
+        docker compose -f "$ROOT/docker-compose.yml" pull app nginx db
+        echo "--> Subida da stack usando imagens..."
+        docker compose -f "$ROOT/docker-compose.yml" up -d --no-build --remove-orphans
+    else
+        echo "--> Rotina: pull e subida somente do app (nginx e banco intocados)..."
+        echo "    Primeira subida neste servidor ou mudanca em nginx/MySQL: rode com --with-infra."
+        docker compose -f "$ROOT/docker-compose.yml" pull app
+        docker compose -f "$ROOT/docker-compose.yml" up -d --no-build app
+        SERVICES=(app)
+    fi
 else
     echo "--> Build local e subida da stack..."
     docker compose -f "$ROOT/docker-compose.yml" up -d --build --remove-orphans
@@ -76,19 +96,20 @@ migration_ok() {
         test -f /tmp/migration-ok >/dev/null 2>&1
 }
 
-echo "--> Aguardando migracao e app/nginx healthy..."
+HEALTHY_NEEDED="${#SERVICES[@]}"
+echo "--> Aguardando migracao e ${SERVICES[*]} healthy..."
 for i in $(seq 1 90); do
-    statuses="$(docker compose -f "$ROOT/docker-compose.yml" ps app nginx --format '{{.Service}} {{.Status}}' 2>/dev/null || true)"
-    if migration_ok && [[ "$(grep -c 'healthy' <<< "$statuses")" -ge 2 ]]; then
+    statuses="$(docker compose -f "$ROOT/docker-compose.yml" ps "${SERVICES[@]}" --format '{{.Service}} {{.Status}}' 2>/dev/null || true)"
+    if migration_ok && [[ "$(grep -c 'healthy' <<< "$statuses")" -ge "$HEALTHY_NEEDED" ]]; then
         echo "$statuses"
         echo "OK: deploy concluido (migracao OK)."
         exit 0
     fi
     if [[ "$i" -eq 90 ]]; then
         migration_state="$(migration_ok && echo OK || echo PENDENTE_OU_FALHA)"
-        echo "ERRO: app/nginx nao ficaram healthy em 180s (migracao: $migration_state)." >&2
+        echo "ERRO: ${SERVICES[*]} nao ficaram healthy em 180s (migracao: $migration_state)." >&2
         echo "$statuses" >&2
-        docker compose -f "$ROOT/docker-compose.yml" logs app nginx --tail 50 >&2
+        docker compose -f "$ROOT/docker-compose.yml" logs "${SERVICES[@]}" --tail 50 >&2
         exit 1
     fi
     sleep 2

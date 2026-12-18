@@ -1,5 +1,11 @@
 name: Publish production images
 
+# Publica no GHCR somente a(s) imagem(ns) afetada(s) pelo push:
+# - sicav-app: qualquer mudanca que nao seja exclusiva de nginx/mysql
+#   (o contexto de build e o repositorio inteiro).
+# - sicav-nginx / sicav-mysql: somente quando o Dockerfile delas muda
+#   (a configuracao do nginx e bind mount em runtime, nao vai na imagem).
+# Isso evita gerar/recriar imagens de infraestrutura a cada release de app.
 on:
   push:
     branches: [main]
@@ -9,19 +15,56 @@ permissions:
   packages: write
 
 jobs:
-  publish:
-    name: Publicar imagens GHCR
+  changes:
+    name: Detectar imagens afetadas
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - package: sicav-app
-            dockerfile: Dockerfile
-          - package: sicav-nginx
-            dockerfile: docker/nginx.Dockerfile
-          - package: sicav-mysql
-            dockerfile: docker/mysql.Dockerfile
+    outputs:
+      app: ${{ steps.detect.outputs.app }}
+      nginx: ${{ steps.detect.outputs.nginx }}
+      mysql: ${{ steps.detect.outputs.mysql }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        name: Comparar before..sha e marcar imagens
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          zero="0000000000000000000000000000000000"
+          if [[ -z "${BEFORE:-}" || "$BEFORE" == "$zero" ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "before invalido/ausente; publicando as tres imagens."
+            changed=$'Dockerfile\ndocker/nginx.Dockerfile\ndocker/mysql.Dockerfile'
+          else
+            changed=$(git diff --name-only "$BEFORE" "$AFTER")
+          fi
+          echo "Arquivos alterados:"
+          printf '%s\n' "$changed" | sed 's/^/  /'
+          app=false; nginx=false; mysql=false
+          while IFS= read -r f; do
+            [[ -z "$f" ]] && continue
+            case "$f" in
+              docker/nginx.Dockerfile) nginx=true ;;
+              docker/mysql.Dockerfile) mysql=true ;;
+              .github/workflows/deploy.yml) app=true; nginx=true; mysql=true ;;
+              *) app=true ;;
+            esac
+          done <<< "$changed"
+          printf 'app=%s nginx=%s mysql=%s\n' "$app" "$nginx" "$mysql"
+          {
+            echo "app=$app"
+            echo "nginx=$nginx"
+            echo "mysql=$mysql"
+          } >> "$GITHUB_OUTPUT"
+
+  publish-app:
+    name: Publicar sicav-app
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -32,12 +75,62 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build e push ${{ matrix.package }}
+      - name: Build e push sicav-app
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/${{ matrix.package }}:${{ github.sha }}
-            ghcr.io/${{ github.repository_owner }}/${{ matrix.package }}:latest
+            ghcr.io/${{ github.repository_owner }}/sicav-app:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/sicav-app:latest
+
+  publish-nginx:
+    name: Publicar sicav-nginx
+    needs: changes
+    if: needs.changes.outputs.nginx == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build e push sicav-nginx
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/nginx.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/sicav-nginx:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/sicav-nginx:latest
+
+  publish-mysql:
+    name: Publicar sicav-mysql
+    needs: changes
+    if: needs.changes.outputs.mysql == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build e push sicav-mysql
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/mysql.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/sicav-mysql:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/sicav-mysql:latest
