@@ -64,17 +64,27 @@ fix/<assunto>  ──PR──▶  fix/dev-development  ──PR──▶  main  
 
 ## Deploy em produção
 
-Após o merge em `main`, o workflow `.github/workflows/deploy.yml` publica no GHCR:
+Após o merge em `main`, o CD (`.github/workflows/deploy.yml`) publica no GHCR —
+mas somente depois que `Tests`, `Infra` e `Security scanning` terminarem verdes
+no mesmo commit (o job "gate" confere os três antes de publicar):
 
-- `ghcr.io/defesatecnologia-lang/sicav-app:<sha>`
-- `ghcr.io/defesatecnologia-lang/sicav-nginx:<sha>`
-- `ghcr.io/defesatecnologia-lang/sicav-mysql:<sha>`
+- `ghcr.io/defesatecnologia-lang/sicav-app:<sha>` e `:latest` — qualquer mudança
+  de código;
+- `ghcr.io/defesatecnologia-lang/sicav-nginx:<sha>` e `:latest` — só quando
+  `docker/nginx.Dockerfile` muda;
+- `ghcr.io/defesatecnologia-lang/sicav-mysql:<sha>` e `:latest` — só quando
+  `docker/mysql.Dockerfile` muda.
+
+A publicação é idempotente por commit (tag `<sha>` já existente é pulada) e
+pode ser forçada para as três imagens via `workflow_dispatch` com
+`force_all: true`.
 
 Não existe deploy automático no servidor. A equipe acessa o servidor e executa:
 
 ```bash
 cd /opt/sistema-visitantes
-./scripts/deploy_sicav.sh --images
+./scripts/deploy_sicav.sh                 # rotina: atualiza somente o app
+./scripts/deploy_sicav.sh --with-infra    # primeira subida ou mudança em nginx/MySQL
 ```
 
 O script usa `:latest` por padrão. Para usar uma versão exata, defina no `.env`
