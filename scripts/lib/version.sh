@@ -2,14 +2,14 @@
 #
 # Versao exibida no rodape e no manifesto de backup.
 # A fonte da verdade e a tag SemVer mais recente alcancavel pelo HEAD.
-# So exporta se o ambiente nao definiu VISITORPASS_APP_VERSION explicitamente,
-# permitindo override manual para testes/homologacao.
+# Um override nao vazio e preservado para testes/homologacao. Valores vazios
+# equivalem a nao configurados, como no appEnv() e na interpolacao do Compose.
 
 _sicav_sync_app_version() {
     local root="${1:-.}"
     local tag
 
-    if [[ -n "${VISITORPASS_APP_VERSION+x}" ]]; then
+    if [[ -n "${VISITORPASS_APP_VERSION:-}" ]]; then
         return 0
     fi
 

@@ -215,7 +215,7 @@ vim .env
 ./scripts/preflight.sh
 
 # Build e inicie (nginx e a unica porta publicada; app e MySQL nao)
-./scripts/deploy.sh
+./scripts/deploy_sicav.sh
 ```
 
 Os dados persistentes ficam todos em `/mnt/sstv-sicav` (RAID6): banco em
@@ -253,7 +253,7 @@ sudo rsync -aHAX --numeric-owner /mnt/visitantes/fotos/ /mnt/sstv-sicav/fotos/
 # Confira o .env: DB_DATA_DIR=/mnt/sstv-sicav/banco, FOTOS_DIR=/mnt/sstv-sicav/fotos
 # e BACKUP_DIR=/mnt/sstv-sicav/backup
 ./scripts/preflight.sh
-./scripts/deploy.sh
+./scripts/deploy_sicav.sh
 ```
 
 Mantenha as cópias antigas até validar login, schemas, fotos e backup no novo
@@ -417,7 +417,7 @@ gpg --decrypt /tmp/sicav-restore/db.sql.gpg > /tmp/sicav-restore/db.sql
 gpg --decrypt /tmp/sicav-restore/fotos.tar.gz.gpg > /tmp/sicav-restore/fotos.tar.gz
 
 # 3. Suba a stack — o migrate cria o schema vazio
-./scripts/deploy.sh
+./scripts/deploy_sicav.sh
 
 # 4. Restaure o dump por cima (senha via MYSQL_PWD, fora de argv)
 docker compose exec -T -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" db \
@@ -435,7 +435,7 @@ sudo chown -R 1000:1000 /mnt/sstv-sicav/fotos
 #### Checklist de go-live (todos os itens obrigatórios)
 
 - [ ] `VISITORPASS_ADMIN_INITIAL_PASSWORD` definida no `.env` (≥12 caracteres, não versionada) e senha do `admin` trocada no primeiro login.
-- [ ] `scripts/deploy.sh` conclui com "migracao OK"; uma falha de `migrate.php` aborta o deploy.
+- [ ] `scripts/deploy_sicav.sh` conclui com "migracao OK"; uma falha de `migrate.php` aborta o deploy.
 - [ ] `BACKUP_REMOTE` e `BACKUP_GPG_RECIPIENT` configurados; `scripts/preflight.sh` aprovado.
 - [ ] Restore completo executado em host de teste, com RTO/RPO medidos e registrados.
 - [ ] Porta `3000` liberada no firewall **apenas para a subnet interna** (ex.: `ufw allow from 10.10.10.0/24 to any port 3000 proto tcp`).
@@ -454,13 +454,13 @@ git switch main
 git pull --ff-only origin main
 
 # 3. Rebuild e recrie os containers (com preflight + espera dos healthchecks)
-./scripts/deploy.sh
+./scripts/deploy_sicav.sh
 
 # 4. Migrações novas (se houver) rodam automaticamente no boot do app —
 #    docker/migrate.php é idempotente e pode rodar várias vezes com segurança
 
-# 5. Registre a versão publicada (tag vX.Y.Z no GitHub)
-./scripts/release.sh
+# 5. A tag SemVer e a Release do GitHub são criadas automaticamente após o merge
+#    em main. O deploy continua manual (scripts/deploy_sicav.sh).
 ```
 
 Os dados no RAID6 (`/mnt/sstv-sicav`) não são tocados pelo rebuild.
@@ -492,20 +492,16 @@ Logs de qualquer serviço: `docker compose logs [-f] [app\|nginx\|db]`.
   `fix/dev-development` e são excluídas automaticamente após o merge.
 
 ```text
-fix/<assunto> ──PR──▶ fix/dev-development ──PR──▶ main ──▶ deploy ──▶ tag vX.Y.Z
+fix/<assunto> ──PR──▶ fix/dev-development ──PR──▶ main
+                                                  ├─▶ tag + Release automáticas
+                                                  ├─▶ imagens GHCR após CI verde
+                                                  └─▶ deploy manual via deploy_sicav.sh
 ```
 
-Cada versão publicada em produção recebe uma tag SemVer. Depois do deploy e da
-verificação, execute na `main`:
-
-```bash
-./scripts/release.sh          # v1.0.0 -> v1.0.1 (patch)
-./scripts/release.sh minor    # v1.0.0 -> v1.1.0
-./scripts/release.sh major    # v1.0.0 -> v2.0.0
-./scripts/release.sh 1.2.3    # versão explícita
-```
-
-O workflow `release.yml` cria a release no GitHub para cada tag `v*.*.*`.
+O workflow `tag.yml` cria a próxima tag SemVer e a Release do GitHub no merge
+em `main`. O CD publica as imagens após os checks obrigatórios; para atualizar
+o servidor e o badge de versão, execute `./scripts/deploy_sicav.sh` no servidor.
+`./scripts/release.sh` permanece disponível para releases manuais excepcionais.
 Detalhes e comandos de PR estão em [docs/FLUXO-GIT.md](docs/FLUXO-GIT.md).
 
 ## Instalação local (sem Docker)

@@ -25,7 +25,13 @@ if ($usuario === '' || $senha === '') {
     setLoginErrorAndRedirect('Informe usuario e senha para entrar.');
 }
 
-$db = new database();
+$databaseErrorMessage = 'Nao foi possivel validar o acesso agora. Tente novamente mais tarde.';
+try {
+    $db = new database();
+} catch (PDOException $e) {
+    error_log('Falha ao conectar ao banco durante o login: ' . $e->getMessage());
+    setLoginErrorAndRedirect($databaseErrorMessage);
+}
 cleanupOldLoginAttempts($db);
 purgeExpiredSessions($db);
 cleanupOldRateLimits($db);
@@ -49,8 +55,8 @@ $sql = "SELECT * FROM usuarios WHERE usuario = :usuario LIMIT 1";
 $result = $db->select($sql, $params);
 
 if (($result['status'] ?? '') === 'error') {
-    header('Location: index.php?page=404');
-    exit;
+    logEvent('LOGIN_FAILURE', ['username' => $usuario, 'reason' => 'database_query_error']);
+    setLoginErrorAndRedirect($databaseErrorMessage);
 }
 
 $isInvalid = count($result['data']) === 0 || !password_verify($senha, $result['data'][0]->senha);
