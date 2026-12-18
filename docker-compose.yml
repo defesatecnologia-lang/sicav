@@ -76,6 +76,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+      - /var/lib/php/sessions
       - /var/run/apache2
       - /var/lock/apache2
       # Conf do mod_remoteip (proxy confiavel) gerada no start pelo entrypoint.
