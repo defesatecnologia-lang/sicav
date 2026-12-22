@@ -445,7 +445,7 @@ sudo chown -R 1000:1000 /mnt/sstv-sicav/fotos
 ### Atualização da stack
 
 ```bash
-cd /opt/sistema-visitantes
+cd /opt/sistemas/sicav
 
 # 1. Faça backup (seção acima)
 
@@ -474,7 +474,7 @@ PRs e versionamento está em [docs/FLUXO-GIT.md](docs/FLUXO-GIT.md).
 | Dados apareceram no disco do sistema em vez do RAID6 | O mount não estava ativo quando a stack subiu — o Docker criou `/mnt/sstv-sicav` como pasta comum no disco raiz | `findmnt /mnt/sstv-sicav`; `docker compose down`, mova os dados, monte o RAID6 e suba novamente |
 | `db` nunca fica `healthy` | Permissões erradas na pasta do banco | `ls -ln /mnt/sstv-sicav/banco` → dono deve ser `999:999` (`sudo chown -R 999:999 /mnt/sstv-sicav/banco`) |
 | Preflight falha com "fora do mount" | Alguma pasta (`banco/`, `fotos/`, `backup/`) está fora de `/mnt/sstv-sicav` | Confira `findmnt -T /mnt/sstv-sicav/banco -o TARGET,SOURCE` (e o mesmo para `fotos/` e `backup/`); monte o RAID6 antes do deploy |
-| Upload de foto falha / erro de escrita | Permissões erradas na pasta de fotos | `ls -ln /mnt/sstv-sicav/fotos` → dono deve ser `1000:1000` |
+| Upload de foto falha / erro de escrita | O bind mount substitui as permissões da imagem; a pasta no host deve pertencer ao UID `1000` | `ls -ln /mnt/sstv-sicav/fotos` → dono deve ser `1000:1000`; o preflight bloqueia o deploy se estiver diferente (`sudo chown -R 1000:1000 /mnt/sstv-sicav/fotos`) |
 | `bind: address already in use` na subida | Outro serviço usando a porta | `sudo ss -ltnp \| grep 3000`; troque `NGINX_PORT` no `.env` |
 | nginx responde `502 Bad Gateway` | Container `app` parado ou reiniciando em loop | `docker compose ps`, `docker compose logs app` |
 | Login falha para usuário válido | Banco restaurado sem dados / schema ausente | `docker compose logs app` (procure `Migration completed`); confira com `docker compose exec db mysql -u root -p visitorpass` |

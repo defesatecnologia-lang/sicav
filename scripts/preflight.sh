@@ -147,8 +147,7 @@ check_data_dir() {
 
     owner="$(stat -c '%u:%g' "$dir" 2>/dev/null || echo '?')"
     if [[ "$owner" != "$expected_uid:$expected_uid" ]]; then
-        warn "$label ($dir) pertence a $owner, esperado $expected_uid:$expected_uid."
-        echo "     Corrija com: sudo chown -R $expected_uid:$expected_uid $dir"
+        fail "$label ($dir) pertence a $owner, esperado $expected_uid:$expected_uid. Corrija com: sudo chown -R $expected_uid:$expected_uid $dir"
     fi
 
     echo "    $label: $dir (mount: $mountpoint, owner: $owner)"

@@ -1,6 +1,6 @@
 [Unit]
 Description=SICAV - Sistema de Gerenciamento e Controle de Visitantes
-Documentation=file:/opt/sistema-visitantes/README.md
+Documentation=file:/opt/sistemas/sicav/README.md
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
@@ -12,9 +12,9 @@ AssertPathIsMountPoint=/mnt/sstv-sicav
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/opt/sistema-visitantes
-ExecStart=/opt/sistema-visitantes/scripts/deploy_sicav.sh
-ExecStop=/usr/bin/docker compose -f /opt/sistema-visitantes/docker-compose.yml down
+WorkingDirectory=/opt/sistemas/sicav
+ExecStart=/opt/sistemas/sicav/scripts/deploy_sicav.sh
+ExecStop=/usr/bin/docker compose -f /opt/sistemas/sicav/docker-compose.yml down
 TimeoutStartSec=900
 TimeoutStopSec=120
 
