@@ -22,6 +22,7 @@ RUN set -eux; \
         libpng-dev \
         libjpeg-dev \
         libfreetype6-dev \
+        libonig-dev \
         libzip-dev \
         unzip \
         git \
@@ -35,7 +36,8 @@ RUN set -eux; \
         pdo_mysql \
         gd \
         zip \
-    && docker-php-ext-enable pdo_mysql gd zip
+        mbstring \
+    && docker-php-ext-enable pdo_mysql gd zip mbstring
 
 RUN set -eux; \
     a2enmod rewrite headers expires remoteip; \

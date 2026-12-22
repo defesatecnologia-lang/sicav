@@ -173,7 +173,7 @@ require_once __DIR__ . '/../inc/navbar.php';
                                 </button>
                             </div>
                             <small class="text-muted mt-2 d-block">
-                                Digite pelo menos 2 caracteres para buscar
+                                Digite pelo menos 3 caracteres para buscar
                             </small>
                             <div id="statusBuscaModal" class="mt-2 small text-muted">
                                 Digite para buscar cadastros anteriores

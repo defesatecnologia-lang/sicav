@@ -20,6 +20,12 @@ try {
     $db = new database();
     $result = $db->select("SELECT * FROM visitorinfo ORDER BY data_entrada DESC");
 
+    // Exportacao integral da base: registrar quem, quando e quantos registros.
+    logEvent('VISITOR_DATA_EXPORT', [
+        'format' => 'xls',
+        'record_count' => ($result['status'] === 'success' && is_array($result['data'])) ? count($result['data']) : 0,
+    ]);
+
     header('Content-Type: application/vnd.ms-excel');
     header('Content-Disposition: attachment; filename="relatorio_visitantes_' . date('Y-m-d') . '.xls"');
     header('Cache-Control: max-age=0');

@@ -1,8 +1,16 @@
 <?php
 
 require_once __DIR__ . '/../inc/api_bootstrap.php';
+require_once __DIR__ . '/../inc/rate_limit.php';
 
 apiRequireEndpointAccess();
+
+try {
+    $db = new database();
+    enforceRateLimit($db, 'api_relatorios', 60, 60);
+} catch (Throwable $e) {
+    logApiException($e, ['context' => 'rate_limit']);
+}
 
 try {
     $db = new database();
@@ -60,6 +68,13 @@ try {
         $row['foto'] = !empty($row['foto_caminho']) ? $row['foto_caminho'] : null;
         return $row;
     }, $result['data']);
+
+    // Audita a consulta sem registrar o termo buscado (pode conter CPF/placa).
+    logEvent('VISITOR_REPORT_QUERY', [
+        'result_count' => count($dados),
+        'has_search' => !empty($_GET['pesquisa']),
+        'has_date_filter' => !empty($_GET['data_inicial']) || !empty($_GET['data_final']),
+    ]);
 
     apiJsonResponse([
         'success' => true,
