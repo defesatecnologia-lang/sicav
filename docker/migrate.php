@@ -16,6 +16,19 @@ if ($pass === false || $pass === '') {
     exit(1);
 }
 
+// Grants minimos (Fase 2.7): a migracao roda com o usuario de DDL dedicado;
+// a conta da aplicacao fica apenas com DML em runtime.
+$migrationUser = getenv('VISITORPASS_DB_MIGRATION_USER') ?: '';
+if ($migrationUser !== '') {
+    $migrationPass = getenv('VISITORPASS_DB_MIGRATION_PASS');
+    if ($migrationPass === false || $migrationPass === '') {
+        fwrite(STDERR, "ERRO: VISITORPASS_DB_MIGRATION_PASS nao definida para o usuario de migracao '{$migrationUser}'.\n");
+        exit(1);
+    }
+    $user = $migrationUser;
+    $pass = $migrationPass;
+}
+
 /** Senha aleatoria com maiuscula, minuscula, digito e especial. */
 function generateInitialPassword(): string
 {

@@ -66,8 +66,8 @@ else
     [[ "$APP_ENV" == "production" ]] || \
         fail "APP_ENV deve ser 'production' no deploy (atual: '$APP_ENV'). Use .env.example.docker como base."
 
-    PLACEHOLDERS='troque-esta-senha|troque-esta-senha-root|visitorpassword|changeme|password|secret|admin|123456'
-    for var in VISITORPASS_DB_PASS MYSQL_ROOT_PASSWORD; do
+    PLACEHOLDERS='troque-esta-senha|troque-esta-senha-root|troque-esta-senha-migracao|visitorpassword|changeme|password|secret|admin|123456'
+    for var in VISITORPASS_DB_PASS MYSQL_ROOT_PASSWORD VISITORPASS_DB_MIGRATION_PASS; do
         value="${!var:-}"
         [[ -n "$value" ]] || fail "$var nao definida no .env."
         if printf '%s' "$value" | grep -Eqi "^(${PLACEHOLDERS})$"; then
@@ -80,6 +80,9 @@ else
 
     if [[ "${VISITORPASS_DB_PASS:-}" == "${MYSQL_ROOT_PASSWORD:-}" ]]; then
         fail "VISITORPASS_DB_PASS e MYSQL_ROOT_PASSWORD nao podem ser iguais."
+    fi
+    if [[ "${VISITORPASS_DB_MIGRATION_PASS:-}" == "${VISITORPASS_DB_PASS:-}" || "${VISITORPASS_DB_MIGRATION_PASS:-}" == "${MYSQL_ROOT_PASSWORD:-}" ]]; then
+        fail "VISITORPASS_DB_MIGRATION_PASS deve ser diferente das demais senhas do banco."
     fi
 
     # Senha inicial do admin: obrigatoria apenas para o primeiro boot do banco.
@@ -103,9 +106,17 @@ else
     done
     echo "    Backup remoto: ${BACKUP_REMOTE} (restore de teste obrigatorio antes do go-live)"
 
-    NGINX_PORT="${NGINX_PORT:-3000}"
+    NGINX_PORT="${NGINX_PORT:-3001}"
     if [[ ! "$NGINX_PORT" =~ ^[0-9]+$ ]] || (( NGINX_PORT < 1 || NGINX_PORT > 65535 )); then
         fail "NGINX_PORT invalida: '$NGINX_PORT'."
+    fi
+
+    TLS_PORT="${TLS_PORT:-3000}"
+    if [[ ! "$TLS_PORT" =~ ^[0-9]+$ ]] || (( TLS_PORT < 1 || TLS_PORT > 65535 )); then
+        fail "TLS_PORT invalida: '$TLS_PORT'."
+    fi
+    if [[ "$TLS_PORT" == "$NGINX_PORT" ]]; then
+        fail "TLS_PORT e NGINX_PORT devem ser portas diferentes."
     fi
 
     # Assets estaticos: logos, icones e fundos vem do COPY do Dockerfile (estao
@@ -136,8 +147,7 @@ check_data_dir() {
 
     owner="$(stat -c '%u:%g' "$dir" 2>/dev/null || echo '?')"
     if [[ "$owner" != "$expected_uid:$expected_uid" ]]; then
-        warn "$label ($dir) pertence a $owner, esperado $expected_uid:$expected_uid."
-        echo "     Corrija com: sudo chown -R $expected_uid:$expected_uid $dir"
+        fail "$label ($dir) pertence a $owner, esperado $expected_uid:$expected_uid. Corrija com: sudo chown -R $expected_uid:$expected_uid $dir"
     fi
 
     echo "    $label: $dir (mount: $mountpoint, owner: $owner)"

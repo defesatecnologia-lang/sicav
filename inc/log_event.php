@@ -24,6 +24,14 @@ function getRequestId(): string
     return $requestId;
 }
 
+function requestPathOnly(): string
+{
+    // Apenas o path: a query string pode conter CPF/placa pesquisados, que
+    // nao devem ser gravados no log de auditoria.
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    return is_string($path) && $path !== '' ? $path : '';
+}
+
 function logEvent(string $event, array $context = []): void
 {
     $userLevel = isset($_SESSION['usuario']) ? ($_SESSION['usuario']->nivel_acesso ?? null) : null;
@@ -37,7 +45,7 @@ function logEvent(string $event, array $context = []): void
         // IP real do cliente: REMOTE_ADDR foi reescrito pelo mod_remoteip
         // (ver inc/security.php).
         'ip' => getClientIp(),
-        'route' => $_SERVER['REQUEST_URI'] ?? '',
+        'route' => requestPathOnly(),
         'method' => $_SERVER['REQUEST_METHOD'] ?? '',
     ], $context);
 

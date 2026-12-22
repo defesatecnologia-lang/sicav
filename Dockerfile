@@ -22,6 +22,7 @@ RUN set -eux; \
         libpng-dev \
         libjpeg-dev \
         libfreetype6-dev \
+        libonig-dev \
         libzip-dev \
         unzip \
         git \
@@ -35,7 +36,8 @@ RUN set -eux; \
         pdo_mysql \
         gd \
         zip \
-    && docker-php-ext-enable pdo_mysql gd zip
+        mbstring \
+    && docker-php-ext-enable pdo_mysql gd zip mbstring
 
 RUN set -eux; \
     a2enmod rewrite headers expires remoteip; \
@@ -99,7 +101,7 @@ RUN set -eux; \
     sed -ri 's/^export APACHE_RUN_USER=.*/export APACHE_RUN_USER=app/; s/^export APACHE_RUN_GROUP=.*/export APACHE_RUN_GROUP=app/' /etc/apache2/envvars && \
     mkdir -p /var/www/html/fotos_visitantes && \
     chown -R app:app /var/www/html && \
-    chmod 755 /var/www/html/fotos_visitantes
+    chmod 700 /var/www/html/fotos_visitantes
 
 COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh

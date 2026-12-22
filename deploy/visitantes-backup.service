@@ -1,12 +1,12 @@
 [Unit]
 Description=SICAV - backup diario (banco + fotos)
-Documentation=file:/opt/sistema-visitantes/README.md
+Documentation=file:/opt/sistemas/sicav/README.md
 RequiresMountsFor=/mnt/sstv-sicav
 AssertPathIsMountPoint=/mnt/sstv-sicav
 After=visitantes.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/sistema-visitantes
-ExecStart=/opt/sistema-visitantes/scripts/backup.sh
+WorkingDirectory=/opt/sistemas/sicav
+ExecStart=/opt/sistemas/sicav/scripts/backup.sh
 TimeoutStartSec=3600

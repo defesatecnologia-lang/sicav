@@ -30,6 +30,10 @@ try {
             if ($fotoPath !== null && is_file($fotoPath) && isValidImage($fotoPath)) {
                 $ext = strtolower((string) pathinfo($fotoPath, PATHINFO_EXTENSION));
                 header('Content-Type: ' . mapImageMimeByExtension($ext));
+                // Foto e dado pessoal: nunca reutilizar de cache (navegador/proxy compartilhado).
+                header('Cache-Control: private, no-store, max-age=0');
+                header('Pragma: no-cache');
+                header('X-Content-Type-Options: nosniff');
                 readfile($fotoPath);
                 exit;
             }
@@ -59,6 +63,10 @@ function isValidImage(string $path): bool
 
 function serveDefaultAvatar(): void
 {
+    // Mesma URL de uma foto real: nao cachear para nao mascarar foto cadastrada depois.
+    header('Cache-Control: private, no-store, max-age=0');
+    header('Pragma: no-cache');
+    header('X-Content-Type-Options: nosniff');
     $avatarPath = __DIR__ . '/../public/imagens/avatar.png';
     if (is_file($avatarPath) && isValidImage($avatarPath)) {
         header('Content-Type: image/png');

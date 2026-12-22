@@ -107,8 +107,8 @@ function showActiveVisitorModal(
 ) {
   const conflictText =
     conflictType === "cpf"
-      ? `CPF: <strong>${formatCPF(conflictValue)}</strong>`
-      : `Placa: <strong>${conflictValue}</strong>`;
+      ? `CPF: <strong>${escapeHtml(formatCPF(conflictValue))}</strong>`
+      : `Placa: <strong>${escapeHtml(conflictValue)}</strong>`;
 
   const message = `
         <div class="conflict-modal">
@@ -120,11 +120,11 @@ function showActiveVisitorModal(
             <div class="conflict-details">
                 <div class="detail-item">
                     <span class="label">Visitante:</span>
-                    <span class="value">${visitorName}</span>
+                    <span class="value">${escapeHtml(visitorName)}</span>
                 </div>
                 <div class="detail-item">
                     <span class="label">ID do Registro:</span>
-                    <span class="value badge">#${visitorId}</span>
+                    <span class="value badge">#${escapeHtml(visitorId)}</span>
                 </div>
                 <div class="detail-item">
                     <span class="label">Conflito em:</span>
@@ -663,7 +663,7 @@ class VisitorSystem {
         const termo = e.target.value.trim();
 
         this.searchTimeout = setTimeout(() => {
-          if (termo.length >= 2 || termo.length === 0) {
+          if (termo.length >= 3) {
             this.buscarCadastros(termo);
           }
         }, 500);
@@ -697,7 +697,7 @@ class VisitorSystem {
 
     if (!resultadosDiv || !statusBusca) return;
 
-    if (!termo || termo.length < 2) {
+    if (!termo || termo.length < 3) {
       this.resetarModalBusca();
       return;
     }
@@ -1398,30 +1398,20 @@ class VisitorSystem {
           apiError.includes("ativo com este CPF") ||
           apiError.includes("ativo para esta placa")
         ) {
-          const match = apiError.match(
-            /(?:para esta placa|com este CPF): (.+?) \(ID: (\d+)\)/
+          // A API nao devolve nome/ID do registro ativo (evita enumeracao de
+          // CPF/placa); o modal usa apenas o valor digitado pelo operador.
+          const conflictType = apiError.includes("CPF") ? "cpf" : "placa";
+          const conflictValue =
+            conflictType === "cpf"
+              ? document.getElementById("cpf")?.value || "N/A"
+              : document.getElementById("placa")?.value || "N/A";
+
+          showActiveVisitorModal(
+            "Visitante já cadastrado",
+            "—",
+            conflictType,
+            conflictValue
           );
-
-          if (match) {
-            const conflictType = apiError.includes("CPF")
-              ? "cpf"
-              : "placa";
-            const visitorName = match[2];
-            const visitorId = match[3];
-            const conflictValue =
-              conflictType === "cpf"
-                ? document.getElementById("cpf")?.value || "N/A"
-                : document.getElementById("placa")?.value || "N/A";
-
-            showActiveVisitorModal(
-              visitorName,
-              visitorId,
-              conflictType,
-              conflictValue
-            );
-          } else {
-            showErrorModal("Conflito de Visita", apiError, "warning");
-          }
         } else {
           showErrorModal("Erro no Cadastro", apiError, "error");
         }

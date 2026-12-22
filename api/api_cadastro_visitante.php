@@ -21,7 +21,7 @@ try {
     logApiException($e, ['context' => 'rate_limit']);
 }
 
-if (!is_dir(FOTOS_DIR) && !mkdir(FOTOS_DIR, 0755, true) && !is_dir(FOTOS_DIR)) {
+if (!is_dir(FOTOS_DIR) && !mkdir(FOTOS_DIR, 0700, true) && !is_dir(FOTOS_DIR)) {
     apiError('Falha ao criar diretorio de fotos', 500);
 }
 
@@ -71,8 +71,6 @@ try {
         throw new Exception('Placa invalida: use formato padrão (ABC-1234) ou Mercosul (ABC1D23)');
     }
 
-    $fotoPath = salvarFotoBase64((string) ($data->foto ?? ''), FOTOS_DIR);
-
     $cpf = preg_replace('/\D/', '', (string) $data->cpf);
     $placa = !empty($data->placa) ? preg_replace('/[^A-Za-z0-9]/', '', strtoupper((string) $data->placa)) : null;
 
@@ -81,8 +79,8 @@ try {
         [':cpf' => $cpf]
     );
     if ($resultCheck['status'] === 'success' && !empty($resultCheck['data'])) {
-        $visitanteAtivo = $resultCheck['data'][0];
-        throw new Exception("Ja existe um visitante ativo com este CPF: {$visitanteAtivo->nome_completo} (ID: {$visitanteAtivo->id})");
+        // Mensagem generica: nao revelar nome/ID de terceiros ao sondar CPF/placa.
+        throw new Exception('Ja existe um visitante ativo com este CPF.');
     }
 
     if ($placa) {
@@ -91,10 +89,14 @@ try {
             [':placa' => $placa]
         );
         if ($resultCheckPlaca['status'] === 'success' && !empty($resultCheckPlaca['data'])) {
-            $visitanteAtivo = $resultCheckPlaca['data'][0];
-            throw new Exception("Ja existe um visitante ativo para esta placa: {$visitanteAtivo->nome_completo} (ID: {$visitanteAtivo->id})");
+            throw new Exception('Ja existe um visitante ativo para esta placa.');
         }
     }
+
+    // Salvar a foto apenas depois das checagens de duplicidade: antes disso,
+    // uma tentativa rejeitada deixava um arquivo orfao (com imagem pessoal)
+    // no diretorio de fotos e nos backups.
+    $fotoPath = salvarFotoBase64((string) ($data->foto ?? ''), FOTOS_DIR);
 
     $sql = "INSERT INTO visitorinfo 
             (nome_completo, numero_cpf, veiculo_placa, telefone, email, empresa, 
@@ -136,12 +138,14 @@ try {
         'Tipo MIME de imagem nao suportado',
         'Extensao de imagem nao confere com o conteudo',
         'Falha ao salvar arquivo de imagem',
+        'Falha ao processar imagem',
         'Erro ao inserir no banco de dados',
     ];
     $msg = $e->getMessage();
     $safe = in_array($msg, $safeMessages, true)
         || str_starts_with($msg, 'Campo obrigatorio faltando:')
         || str_starts_with($msg, 'Ja existe um visitante ativo')
+        || str_starts_with($msg, 'Imagem excede')
         || str_starts_with($msg, 'Nome invalido:')
         || str_starts_with($msg, 'CPF invalido:')
         || str_starts_with($msg, 'Email invalido:')

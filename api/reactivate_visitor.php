@@ -1,11 +1,25 @@
 <?php
 require_once __DIR__ . '/../inc/api_bootstrap.php';
+require_once __DIR__ . '/../inc/rate_limit.php';
 
 apiRequireEndpointAccess();
 
 try {
     $db = new database();
+    enforceRateLimit($db, 'reactivate_visitor', 30, 60);
+} catch (Throwable $e) {
+    logApiException($e, ['context' => 'rate_limit']);
+}
+
+try {
+    $db = new database();
     $termo = trim($_GET['q'] ?? '');
+
+    // Sem termo (ou curto demais) a busca devolvia a base inteira de
+    // finalizados; exigir minimo e limitar o resultado.
+    if (strlen($termo) < 3) {
+        apiJsonResponse([]);
+    }
 
     $sql = "
         SELECT 
@@ -34,17 +48,14 @@ try {
         )
     ";
 
-    $params = [];
-    if ($termo !== '' && strlen($termo) >= 2) {
-        $sql .= " AND (
-            v1.nome_completo LIKE :termo OR
-            v1.numero_cpf LIKE :termo OR
-            v1.veiculo_placa LIKE :termo
-        )";
-        $params[':termo'] = "%{$termo}%";
-    }
+    $params = [':termo' => "%{$termo}%"];
+    $sql .= " AND (
+        v1.nome_completo LIKE :termo OR
+        v1.numero_cpf LIKE :termo OR
+        v1.veiculo_placa LIKE :termo
+    )";
 
-    $sql .= " ORDER BY v1.data_entrada DESC";
+    $sql .= " ORDER BY v1.data_entrada DESC LIMIT 50";
     $result = $db->select($sql, $params);
 
     if ($result['success'] !== true) {
@@ -52,6 +63,11 @@ try {
     }
 
     $visitantes = array_map(static fn($item) => (array) $item, $result['data']);
+    // Audita a busca sem registrar o termo (pode conter CPF/placa).
+    logEvent('VISITOR_REUSE_SEARCH', [
+        'result_count' => count($visitantes),
+        'term_length' => strlen($termo),
+    ]);
     apiJsonResponse($visitantes);
 } catch (Exception $e) {
     logApiException($e);

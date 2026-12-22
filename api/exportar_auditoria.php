@@ -30,6 +30,11 @@ try {
     $result = $db->select($sql, [':data_inicio' => $dataInicio, ':data_fim' => $dataFim]);
     $rows = ($result['status'] === 'success') ? $result['data'] : [];
 
+    logEvent('AUDIT_DATA_EXPORT', [
+        'format' => $formato === 'json' ? 'json' : 'csv',
+        'record_count' => is_array($rows) ? count($rows) : 0,
+    ]);
+
     if ($formato === 'json') {
         header('Content-Type: application/json; charset=utf-8');
         header('Content-Disposition: attachment; filename=auditoria_' . date('Y-m-d') . '.json');
