@@ -9,7 +9,7 @@
 #
 # Instalacoes existentes (datadir nao vazio) NAO executam este script:
 # aplicar manualmente o SQL equivalente (ver docs/ROTEIRO-CORRECOES-VISITANTES.md).
-set -eu
+set -e
 
 DB_NAME="${VISITORPASS_DB_NAME:-visitorpass}"
 APP_USER="${VISITORPASS_DB_USER:-vpuser}"
