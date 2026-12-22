@@ -131,7 +131,9 @@ jobs:
       - name: Wait for app through nginx
         run: |
           for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)
+            # A porta 3000 publica o listener TLS do nginx (443 no container).
+            # HTTP em uma porta TLS retorna 400 sem chegar ao upstream.
+            code=$(curl -k -s -o /dev/null -w '%{http_code}' 'https://127.0.0.1:3000/index.php?page=login' || true)
             echo "HTTP $code"
             case "$code" in
               200|302|303) exit 0 ;;

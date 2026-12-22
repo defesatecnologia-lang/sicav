@@ -12,6 +12,10 @@ if (!defined('MAX_IMAGE_BYTES')) {
     define('MAX_IMAGE_BYTES', 5 * 1024 * 1024);
 }
 
+/**
+ * @psalm-taint-escape file O caminho retornado foi validado contra traversal
+ * e canonicalizado dentro do diretorio de fotos.
+ */
 function resolverFotoSegura(string $foto, string $fotosDir): ?string
 {
     if (!preg_match('/\Afotos_visitantes\/[A-Za-z0-9._-]+\z/D', $foto)) {
