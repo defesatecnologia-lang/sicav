@@ -11,8 +11,9 @@ TLS_DIR="/etc/nginx/tls"
 mkdir -p "$TLS_DIR"
 
 if [ -n "${TLS_CERT_PEM:-}" ] && [ -n "${TLS_KEY_PEM:-}" ]; then
-    printf '%s\n' "$TLS_CERT_PEM" > "$TLS_DIR/tls.crt"
-    printf '%s\n' "$TLS_KEY_PEM" > "$TLS_DIR/tls.key"
+    # '%b' interpreta \n escapados no .env (PEM em uma linha so).
+    printf '%b\n' "$TLS_CERT_PEM" > "$TLS_DIR/tls.crt"
+    printf '%b\n' "$TLS_KEY_PEM" > "$TLS_DIR/tls.key"
     chmod 644 "$TLS_DIR/tls.crt"
     chmod 600 "$TLS_DIR/tls.key"
 elif [ ! -s "$TLS_DIR/tls.crt" ] || [ ! -s "$TLS_DIR/tls.key" ]; then

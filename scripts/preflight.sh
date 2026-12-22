@@ -106,9 +106,17 @@ else
     done
     echo "    Backup remoto: ${BACKUP_REMOTE} (restore de teste obrigatorio antes do go-live)"
 
-    NGINX_PORT="${NGINX_PORT:-3000}"
+    NGINX_PORT="${NGINX_PORT:-3001}"
     if [[ ! "$NGINX_PORT" =~ ^[0-9]+$ ]] || (( NGINX_PORT < 1 || NGINX_PORT > 65535 )); then
         fail "NGINX_PORT invalida: '$NGINX_PORT'."
+    fi
+
+    TLS_PORT="${TLS_PORT:-3000}"
+    if [[ ! "$TLS_PORT" =~ ^[0-9]+$ ]] || (( TLS_PORT < 1 || TLS_PORT > 65535 )); then
+        fail "TLS_PORT invalida: '$TLS_PORT'."
+    fi
+    if [[ "$TLS_PORT" == "$NGINX_PORT" ]]; then
+        fail "TLS_PORT e NGINX_PORT devem ser portas diferentes."
     fi
 
     # Assets estaticos: logos, icones e fundos vem do COPY do Dockerfile (estao
