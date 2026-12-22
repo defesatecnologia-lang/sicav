@@ -47,8 +47,11 @@
 
 ## Fase 3 — Processo (LGPD)
 
-- Política de retenção e base legal documentadas e aprovadas (fecha o P1-10).
-- Procedimento de atendimento ao titular: acesso, correção e eliminação/anonimização, com prazo e responsável.
-- Revisão trimestral de contas `admin`/`supervisor` e dos eventos `AUDIT` de leitura/exportação (Fase 1).
-- Restore de backup testado em host separado (já previsto no checklist de go-live do `README.md`).
-- Registro de decisão formal sobre HTTP em rede interna enquanto a Fase 2.2 não é feita.
+Ver [`docs/PRIVACIDADE-LGPD.md`](PRIVACIDADE-LGPD.md) (implementado; aguarda
+aprovação/preenchimento dos responsáveis).
+
+- [x] Política de retenção e base legal **documentadas** (aprovação pendente — fecha o P1-10 quando assinada).
+- [x] Procedimento de atendimento ao titular: acesso, correção e eliminação/anonimização, com prazo e responsável (a preencher).
+- [x] Revisão trimestral de contas `admin`/`supervisor` e dos eventos `AUDIT` de leitura/exportação (Fase 1) — periodicidade no documento.
+- [ ] Restore de backup testado em host separado (já previsto no checklist de go-live do `README.md`).
+- [x] Registro de decisão formal sobre HTTP em rede interna — modelo no documento (§7), aguarda aceite/assinatura enquanto a Fase 2.2 não é feita.
