@@ -28,6 +28,8 @@ let currentVisitorData = null;
 let currentReusedId = null;
 
 function showToast(message, type = "info") {
+  if (type === "info") return;
+
   // Criar um toast simples do Bootstrap
   const toastContainer =
     document.getElementById("toastContainer") || createToastContainer();

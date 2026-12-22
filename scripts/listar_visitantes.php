@@ -283,6 +283,8 @@ async function registrarSaida() {
 }
 
 function showToast(mensagem, tipo = "info") {
+    if (tipo === "info") return;
+
     const safeMensagem = escapeHtml(mensagem);
     const toastContainer = document.querySelector('.toast-container');
     const toastId = 'toast-' + Date.now();

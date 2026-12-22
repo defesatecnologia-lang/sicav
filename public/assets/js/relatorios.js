@@ -1085,6 +1085,8 @@ class RelatorioVisitantes {
   }
 
   mostrarMensagem(mensagem, tipo = "info") {
+    if (tipo === "info") return;
+
     // Usar o sistema de toast do Bootstrap em vez de alertas customizados
     if (typeof showToast === "function") {
       showToast(mensagem, tipo);
