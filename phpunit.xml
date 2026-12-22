@@ -40,5 +40,8 @@
       <file>tests/AuthMiddlewareTest.php</file>
       <file>tests/CsrfMiddlewareTest.php</file>
     </testsuite>
+    <testsuite name="PurgarVisitantes">
+      <file>tests/PurgarVisitantesTest.php</file>
+    </testsuite>
   </testsuites>
 </phpunit>
