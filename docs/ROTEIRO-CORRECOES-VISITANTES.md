@@ -38,9 +38,9 @@
 |---|---|---|
 | 2.1 | Job de retenção `scripts/purgar_visitantes.php` em **dry-run por padrão**: lê `VISITORPASS_VISITOR_RETENTION_DAYS` (0 = desligado); com `--apply` e prazo > 0, apaga a foto (via `resolverFotoSegura()`), exclui o visitante e remove nome/CPF de `auditoria_visitantes` (inclusive o registro do trigger de DELETE) | **Script implementado e validado no smoke, desligado.** Só ativar com prazo e base legal definidos; agendar via timer systemd ao lado de `visitantes-backup.timer` |
 | 2.2 | Terminação TLS à frente do nginx (proxy externo ou `listen 443 ssl`), publicar a porta só em loopback/rede interna, cookie volta a ser `__Host-SID` com `Secure` + HSTS sempre | Elimina o achado "HTTP puro :3000"; aceite formal de risco enquanto não houver |
-| 2.3 | Permissões no host: `fotos/` `0700` (dono 1000) e conferência dos arquivos legados | A aplicação já grava novos arquivos `0600` |
-| 2.4 | Reencodar a foto no upload (GD) para remover EXIF/metadados, aceitando só JPEG/PNG gerados pelo servidor | Avaliar impacto em GIF animado (webcam usa JPEG) |
-| 2.5 | Paginação/`LIMIT` e filtro de período obrigatórios em `api_relatorios` e `api_export`; exportação cifrada ou com senha | Hoje `api_export` despeja a base toda em `SELECT *` |
+| 2.3 | Permissões no host: `fotos/` `0700` (dono 1000) e conferência dos arquivos legados | **Código:** diretório criado `0700` e arquivos `0600`. **No servidor:** `chmod 700 /mnt/sstv-sicav/fotos` + `chmod 600` nos arquivos existentes |
+| 2.4 | Reencodar a foto no upload (GD) para remover EXIF/metadados | **Implementado:** JPEG/PNG/GIF reencodados no servidor; GIF animado vira quadro estático (webcam usa JPEG) |
+| 2.5 | Filtros e teto em `api_relatorios` e `api_export`; exportação cifrada ou com senha | **Implementado (filtros/teto):** `api_export` aplica os filtros da tela, teto de 10 mil registros (`X-Export-Truncated`), auditoria com `has_date_filter`/`truncated`. Paginação server-side da tabela e export cifrado ficam como evolução |
 | 2.6 | Reavaliar máscara de CPF (Fase 1 manteve completo por decisão) e campos de `get_active_visitors`/`reactivate_visitor` para o perfil `user` | Minimização por perfil |
 | 2.7 | Privilégios mínimos da conta do app no MySQL (sem DDL em runtime; migração com usuário separado) | Conferir `SHOW GRANTS` do `vpuser` em produção |
 | 2.8 | MFA/SSO para `admin`/`supervisor` (MFA TOTP foi removido em 2026-08-20) | Quem exporta a base depende só de senha |

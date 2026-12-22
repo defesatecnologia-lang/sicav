@@ -85,6 +85,30 @@ function salvarFotoBase64(string $imageData, string $fotosDir): ?string
         throw new InvalidArgumentException('Extensao de imagem nao confere com o conteudo');
     }
 
+    // Reencodar pelo GD: remove EXIF/metadados embutidos (inclusive GPS) e
+    // qualquer conteudo pendurado ao arquivo original.
+    if (!function_exists('imagecreatefromstring')) {
+        throw new InvalidArgumentException('Falha ao processar imagem');
+    }
+    $image = @imagecreatefromstring($decoded);
+    if ($image === false) {
+        throw new InvalidArgumentException('Conteudo de imagem invalido');
+    }
+    ob_start();
+    $encoded = match ($realExt) {
+        'jpeg' => imagejpeg($image, null, 90),
+        'png' => imagepng($image, null, 6),
+        default => imagegif($image),
+    };
+    $reencoded = ob_get_clean();
+    if (!$encoded || $reencoded === false || $reencoded === '') {
+        throw new InvalidArgumentException('Falha ao processar imagem');
+    }
+    if (strlen($reencoded) > MAX_IMAGE_BYTES) {
+        throw new InvalidArgumentException('Imagem excede o tamanho maximo de 5MB');
+    }
+    $decoded = $reencoded;
+
     // Nome imprevisivel (CSPRNG): uniqid() deriva do microtime e e adivinhavel.
     $nomeArquivo = 'visitante_' . bin2hex(random_bytes(8)) . '.' . bin2hex(random_bytes(4)) . '_' . time() . '.' . $type;
     $caminhoCompleto = $fotosDir . $nomeArquivo;

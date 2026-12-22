@@ -27,7 +27,7 @@ class FotoUploadTest extends TestCase
 
     public function testSavesValidPngAndReturnsRelativePath(): void
     {
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl9xwAAAABJRU5ErkJggg==');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=');
         $path = salvarFotoBase64($this->dataUri('png', $png), $this->tmpDir);
 
         $this->assertNotNull($path);
@@ -36,7 +36,13 @@ class FotoUploadTest extends TestCase
 
         $absolute = $this->tmpDir . basename($path);
         $this->assertFileExists($absolute);
-        $this->assertSame($png, file_get_contents($absolute));
+        // O conteudo e reencodado pelo GD (remove EXIF/metadados) e
+        // continua sendo um PNG valido com as mesmas dimensoes.
+        $stored = file_get_contents($absolute);
+        $info = getimagesizefromstring($stored);
+        $this->assertSame('image/png', $info['mime']);
+        $this->assertSame(2, $info[0]);
+        $this->assertSame(2, $info[1]);
     }
 
     public function testRejectsShellDisfarcedAsJpeg(): void
@@ -59,7 +65,7 @@ class FotoUploadTest extends TestCase
 
     public function testRejectsExtensionMismatch(): void
     {
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl9xwAAAABJRU5ErkJggg==');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=');
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Extensao de imagem nao confere com o conteudo');
@@ -102,7 +108,7 @@ class FotoUploadTest extends TestCase
 
     public function testGeneratedFilenameIsServerControlled(): void
     {
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl9xwAAAABJRU5ErkJggg==');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=');
         $path = salvarFotoBase64($this->dataUri('png', $png), $this->tmpDir);
 
         $this->assertMatchesRegularExpression('#^fotos_visitantes/visitante_[0-9a-f]+\.[0-9a-f]+_[0-9]{10}\.png$#', $path);

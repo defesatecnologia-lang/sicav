@@ -21,7 +21,7 @@ try {
     logApiException($e, ['context' => 'rate_limit']);
 }
 
-if (!is_dir(FOTOS_DIR) && !mkdir(FOTOS_DIR, 0755, true) && !is_dir(FOTOS_DIR)) {
+if (!is_dir(FOTOS_DIR) && !mkdir(FOTOS_DIR, 0700, true) && !is_dir(FOTOS_DIR)) {
     apiError('Falha ao criar diretorio de fotos', 500);
 }
 
@@ -138,6 +138,7 @@ try {
         'Tipo MIME de imagem nao suportado',
         'Extensao de imagem nao confere com o conteudo',
         'Falha ao salvar arquivo de imagem',
+        'Falha ao processar imagem',
         'Erro ao inserir no banco de dados',
     ];
     $msg = $e->getMessage();
