@@ -42,7 +42,7 @@
 | 2.4 | Reencodar a foto no upload (GD) para remover EXIF/metadados | **Implementado:** JPEG/PNG/GIF reencodados no servidor; GIF animado vira quadro estático (webcam usa JPEG) |
 | 2.5 | Filtros e teto em `api_relatorios` e `api_export`; exportação cifrada ou com senha | **Implementado (filtros/teto):** `api_export` aplica os filtros da tela, teto de 10 mil registros (`X-Export-Truncated`), auditoria com `has_date_filter`/`truncated`. Paginação server-side da tabela e export cifrado ficam como evolução |
 | 2.6 | Reavaliar máscara de CPF (Fase 1 manteve completo por decisão) e campos de `get_active_visitors`/`reactivate_visitor` para o perfil `user` | Minimização por perfil |
-| 2.7 | Privilégios mínimos da conta do app no MySQL (sem DDL em runtime; migração com usuário separado) | Conferir `SHOW GRANTS` do `vpuser` em produção |
+| 2.7 | Privilégios mínimos da conta do app no MySQL (sem DDL em runtime; migração com usuário separado) | **Implementado:** `docker/mysql-init/01-grants.sh` (datadir novo) restringe `vpuser` a DML e cria `migracao` com DDL; `migrate.php` usa o usuário de migração. **Instalação existente:** o script de init não roda de novo — aplicar como root: criar `migracao` com a senha de `VISITORPASS_DB_MIGRATION_PASS`, `GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,DROP,ALTER,INDEX,REFERENCES,TRIGGER ON visitorpass.*`, `REVOKE ALL PRIVILEGES ON visitorpass.* FROM vpuser; GRANT SELECT,INSERT,UPDATE,DELETE ...`, definir a variável no `.env` e redeployar. Conferir com `SHOW GRANTS FOR 'vpuser'@'%';` |
 | 2.8 | MFA/SSO para `admin`/`supervisor` (MFA TOTP foi removido em 2026-08-20) | Quem exporta a base depende só de senha |
 
 ## Fase 3 — Processo (LGPD)

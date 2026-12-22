@@ -37,6 +37,9 @@ services:
       VISITORPASS_DB_NAME: ${VISITORPASS_DB_NAME:-visitorpass}
       VISITORPASS_DB_USER: ${VISITORPASS_DB_USER:-vpuser}
       VISITORPASS_DB_PASS: ${VISITORPASS_DB_PASS:?defina VISITORPASS_DB_PASS no .env}
+      # Usuario de migracao (DDL) separado do usuario da aplicacao (so DML)
+      VISITORPASS_DB_MIGRATION_USER: ${VISITORPASS_DB_MIGRATION_USER:-migracao}
+      VISITORPASS_DB_MIGRATION_PASS: ${VISITORPASS_DB_MIGRATION_PASS:?defina VISITORPASS_DB_MIGRATION_PASS no .env}
       # Senha inicial do admin apenas no primeiro boot; depois trocada no primeiro login.
       VISITORPASS_ADMIN_INITIAL_PASSWORD: ${VISITORPASS_ADMIN_INITIAL_PASSWORD:-}
       VISITORPASS_SESSION_TIMEOUT: ${VISITORPASS_SESSION_TIMEOUT:-3600}
@@ -162,10 +165,14 @@ services:
       MYSQL_DATABASE: ${VISITORPASS_DB_NAME:-visitorpass}
       MYSQL_USER: ${VISITORPASS_DB_USER:-vpuser}
       MYSQL_PASSWORD: ${VISITORPASS_DB_PASS:?defina VISITORPASS_DB_PASS no .env}
+      VISITORPASS_DB_MIGRATION_USER: ${VISITORPASS_DB_MIGRATION_USER:-migracao}
+      VISITORPASS_DB_MIGRATION_PASS: ${VISITORPASS_DB_MIGRATION_PASS:?defina VISITORPASS_DB_MIGRATION_PASS no .env}
     volumes:
       # Dados do MySQL no RAID6, em /mnt/sstv-sicav/banco.
       # No host: chown 999:999 ${DB_DATA_DIR:-/mnt/sstv-sicav/banco}
       - ${DB_DATA_DIR:-/mnt/sstv-sicav/banco}:/var/lib/mysql
+      # Grants minimos (Fase 2.7): executado so em datadir vazio.
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h localhost -u root"]
       interval: 10s

@@ -22,7 +22,7 @@ fi
 if [ "$(id -u)" = "0" ]; then
     echo "--> Setting permissions..."
     chown -R app:app /var/www/html/fotos_visitantes 2>/dev/null || true
-    chmod 755 /var/www/html/fotos_visitantes 2>/dev/null || true
+    chmod 700 /var/www/html/fotos_visitantes 2>/dev/null || true
 fi
 
 echo "--> Waiting for MySQL..."

@@ -66,8 +66,8 @@ else
     [[ "$APP_ENV" == "production" ]] || \
         fail "APP_ENV deve ser 'production' no deploy (atual: '$APP_ENV'). Use .env.example.docker como base."
 
-    PLACEHOLDERS='troque-esta-senha|troque-esta-senha-root|visitorpassword|changeme|password|secret|admin|123456'
-    for var in VISITORPASS_DB_PASS MYSQL_ROOT_PASSWORD; do
+    PLACEHOLDERS='troque-esta-senha|troque-esta-senha-root|troque-esta-senha-migracao|visitorpassword|changeme|password|secret|admin|123456'
+    for var in VISITORPASS_DB_PASS MYSQL_ROOT_PASSWORD VISITORPASS_DB_MIGRATION_PASS; do
         value="${!var:-}"
         [[ -n "$value" ]] || fail "$var nao definida no .env."
         if printf '%s' "$value" | grep -Eqi "^(${PLACEHOLDERS})$"; then
@@ -80,6 +80,9 @@ else
 
     if [[ "${VISITORPASS_DB_PASS:-}" == "${MYSQL_ROOT_PASSWORD:-}" ]]; then
         fail "VISITORPASS_DB_PASS e MYSQL_ROOT_PASSWORD nao podem ser iguais."
+    fi
+    if [[ "${VISITORPASS_DB_MIGRATION_PASS:-}" == "${VISITORPASS_DB_PASS:-}" || "${VISITORPASS_DB_MIGRATION_PASS:-}" == "${MYSQL_ROOT_PASSWORD:-}" ]]; then
+        fail "VISITORPASS_DB_MIGRATION_PASS deve ser diferente das demais senhas do banco."
     fi
 
     # Senha inicial do admin: obrigatoria apenas para o primeiro boot do banco.
