@@ -75,8 +75,9 @@ em formato simplificado ou declaração completa em até 15 dias]_.
 
 ## 6. Medidas técnicas e riscos aceitos
 
-- Em trânsito: **HTTP na rede interna** enquanto a Fase 2.2 (TLS) do roteiro
-  não for implementada — risco formalizado no §7.
+- Em trânsito: **HTTPS terminado no container nginx** (Fase 2.2); HTTP só
+  redireciona. Sem certificado real (`TLS_CERT_PEM`/`TLS_KEY_PEM`), o
+  certificado é autoassinado e muda a cada recreate — distribuir o real.
 - Em repouso: MySQL e fotos em texto plano no RAID dedicado; backup
   criptografado com GPG. Criptografia de coluna/LUKS: evolução (Fase 2).
 - Exibição do CPF completo nas telas: **decisão registrada** do roteiro
@@ -88,8 +89,8 @@ em formato simplificado ou declaração completa em até 15 dias]_.
 - [ ] Base legal e finalidade formal (§2): _[preencher]_
 - [ ] Prazo de retenção aprovado e `VISITORPASS_VISITOR_RETENTION_DAYS`
       definido (ou aceite formal de manter desligado): _[preencher]_
-- [ ] Aceite formal do risco HTTP em rede interna (ou prazo para a Fase 2.2):
-      _[preencher/assinar]_
+- [ ] Certificado TLS real distribuído (`TLS_CERT_PEM`/`TLS_KEY_PEM`) ou
+      aceite formal do autoassinado interno: _[preencher/assinar]_
 - [ ] Restore de backup testado em host separado (checklist do README)
 
 ## 8. Incidente de segurança (resumo operacional)

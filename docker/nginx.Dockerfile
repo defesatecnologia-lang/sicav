@@ -10,4 +10,9 @@ ARG NGINX_IMAGE=nginx:stable-alpine@sha256:8eb2b5540eae779603cc3db84b3986a15ecb5
 FROM ${NGINX_IMAGE}
 
 # hadolint ignore=DL3018
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache && apk add --no-cache openssl curl
+
+COPY docker/nginx-entrypoint.sh /usr/local/bin/nginx-entrypoint.sh
+RUN chmod +x /usr/local/bin/nginx-entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/nginx-entrypoint.sh"]
