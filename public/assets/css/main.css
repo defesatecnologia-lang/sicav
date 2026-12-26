@@ -681,3 +681,41 @@ main {
 .u-photo-preview-150 {
   max-height: 150px;
 }
+
+/* ====== ADMINISTRACAO ====== */
+/* Cards de navegacao do topo: icone em circulo, card inteiro clicavel */
+.admin-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+.admin-nav-link {
+  border-radius: 15px;
+}
+
+.admin-nav-link:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
+/* Ancora do card do formulario: nao ficar escondido sob a navbar ao rolar */
+.admin-form-card {
+  scroll-margin-top: 1.5rem;
+}
+
+/* Logo no card de ajuda da administracao (menor que .u-admin-logo-side) */
+.admin-logo-side {
+  max-height: 200px;
+  width: auto;
+  object-fit: contain;
+}
+
+@media (min-width: 768px) {
+  .w-md-auto {
+    width: auto !important;
+  }
+}
