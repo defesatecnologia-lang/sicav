@@ -34,10 +34,15 @@ header('Cache-Control: post-check=0, pre-check=0', false);
 header('Pragma: no-cache');
 header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
 
-// Preserva o motivo do encerramento para a tela de login.
-$timeoutParam = $_GET['timeout'] ?? null;
-$isTimeout = $timeoutParam !== null && intval($timeoutParam) === 1;
-$redirectQuery = $isTimeout ? 'timeout=1' : 'logout=1';
+// Preserva o motivo do encerramento para a tela de login (o footer
+// encaminha o motivo vindo de session_check/renovar_sessao por aqui).
+$redirectQuery = 'logout=1';
+foreach (['timeout', 'concurrent', 'expired', 'revoked'] as $motivo) {
+    if (isset($_GET[$motivo]) && intval($_GET[$motivo]) === 1) {
+        $redirectQuery = $motivo . '=1';
+        break;
+    }
+}
 header('Location: ' . rtrim($GLOBALS['APP_PUBLIC_PATH'] ?? '/public', '/') . '/index.php?page=login&' . $redirectQuery);
 exit;
 

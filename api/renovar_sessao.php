@@ -25,18 +25,41 @@ $usuarioId = currentUserId();
 $sessionToken = $_SESSION['session_token'] ?? null;
 try {
     $db = new database();
-    $valid = $usuarioId && $sessionToken && isUniqueSessionValid($db, $usuarioId, $sessionToken);
 } catch (Throwable $e) {
     logApiException($e, ['context' => 'renovar_sessao']);
-    $valid = false;
+    apiJsonResponse([
+        'success' => false,
+        'status' => 'error',
+        'reason' => 'temporarily_unavailable',
+        'error' => 'Nao foi possivel validar a sessao agora. Tente novamente.'
+    ], 503);
+}
+$reason = ($usuarioId && $sessionToken)
+    ? checkUniqueSession($db, $usuarioId, $sessionToken)
+    : 'no_token';
+
+if ($reason === 'db_error') {
+    apiJsonResponse([
+        'success' => false,
+        'status' => 'error',
+        'reason' => 'temporarily_unavailable',
+        'error' => 'Nao foi possivel validar a sessao agora. Tente novamente.'
+    ], 503);
 }
 
-if (!$valid) {
+if ($reason !== 'valid') {
+    $messages = [
+        'mismatch' => ['concurrent_login', 'Sua conta foi acessada em outro dispositivo.'],
+        'expired' => ['expired', 'Sessao expirada. Faca login novamente.'],
+    ];
+    [$apiReason, $message] = $messages[$reason] ?? ['revoked', 'Sua sessao foi encerrada. Faca login novamente.'];
+
     clearLocalSessionState();
     apiJsonResponse([
         'success' => false,
-        'reason' => 'concurrent_login',
-        'error' => 'Sua conta foi acessada em outro dispositivo.'
+        'status' => 'expired',
+        'reason' => $apiReason,
+        'error' => $message,
     ], 401);
 }
 

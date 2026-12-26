@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../inc/usuarios_helpers.php';
+require_once __DIR__ . '/../inc/single_session.php';
 
 $db = new database();
 $mensagem_erro = '';
@@ -97,6 +98,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
             $result_update = $db->update($sql_update, $params_update);
             
             if ($result_update['status'] === 'success') {
+                // Desativar o usuario ou redefinir a senha deve encerrar a
+                // sessao ativa dele (exceto o proprio admin logado, que nao
+                // deve ser derrubado pela propria edicao).
+                $adminSessaoId = intval($_SESSION['usuario']->id ?? 0);
+                if (($ativo === 0 || $redefinir_senha) && $id_usuario !== $adminSessaoId) {
+                    try {
+                        invalidateUniqueSession($db, $id_usuario);
+                    } catch (Throwable $e) {
+                        error_log('Falha ao encerrar sessao de usuario editado: ' . $e->getMessage());
+                        $mensagem_erro = 'Usuário atualizado, mas a sessão ativa não pôde ser encerrada. Contate o administrador.';
+                    }
+                }
                 $mensagem_sucesso = 'Usuário atualizado com sucesso!';
                 $usuario->nome = $nome;
                 $usuario->usuario = $usuario_novo;

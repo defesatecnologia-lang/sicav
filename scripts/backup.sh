@@ -12,7 +12,7 @@
 #   ./scripts/backup.sh --output /tmp/bk --no-encrypt   # teste local
 #
 # Variaveis (via .env ou ambiente):
-#   BACKUP_DIR            staging local (default: /mnt/sstv-sicav/backup)
+#   BACKUP_DIR            staging local (default: /mnt/sstv-dados/backup-sistemas/Sicav)
 #   BACKUP_GPG_RECIPIENT  destinatario GPG (email ou fingerprint) — obrigatorio
 #   BACKUP_REMOTE         destino rsync remoto (ex.: backup@host:/srv/sicav)
 #   BACKUP_KEEP_DAYS      dias de retencao local (default: 7)
@@ -39,7 +39,7 @@ warn() { echo "AVISO: $*" >&2; }
 
 ENCRYPT=1
 OUTPUT_GIVEN=0
-BACKUP_DIR="${BACKUP_DIR:-/mnt/sstv-sicav/backup}"
+BACKUP_DIR="${BACKUP_DIR:-/mnt/sstv-dados/backup-sistemas/Sicav}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in

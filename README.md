@@ -160,9 +160,9 @@ sudo systemctl enable --now docker
 
 #### 2. Montar o RAID6 em /mnt/sstv-sicav de forma persistente
 
-Todos os dados do sistema (banco, fotos e backups) ficam em uma partição
-RAID6, montada em `/mnt/sstv-sicav` via `/etc/fstab`, para continuar disponível
-após reinicializações:
+Banco e fotos ficam em uma partição RAID6, montada em `/mnt/sstv-sicav` via
+`/etc/fstab`; os backups ficam no drive dedicado montado em `/mnt/sstv-dados`
+(`BACKUP_DIR`), para continuarem disponíveis após reinicializações:
 
 ```bash
 # Descubra o UUID do array RAID6 (ex.: /dev/md0p1)
@@ -189,7 +189,9 @@ sudo mkdir -p /opt/sistema-visitantes
 # (copie o projeto para /opt/sistema-visitantes)
 
 # Crie as pastas de dados dentro do RAID6 (uma por finalidade)
-sudo mkdir -p /mnt/sstv-sicav/banco /mnt/sstv-sicav/fotos /mnt/sstv-sicav/backup
+sudo mkdir -p /mnt/sstv-sicav/banco /mnt/sstv-sicav/fotos
+# Pasta de backup no drive dedicado, já montado em /mnt/sstv-dados:
+sudo mkdir -p /mnt/sstv-dados/backup-sistemas/Sicav
 # MySQL 8.4 roda como UID 999 e o app como UID 1000:
 sudo chown 999:999 /mnt/sstv-sicav/banco
 sudo chown 1000:1000 /mnt/sstv-sicav/fotos
@@ -208,8 +210,9 @@ vim .env
 #   NGINX_PORT=3000
 # Prefixo de containers/redes (troque para cada sistema/instância):
 #   COMPOSE_PROJECT_NAME=visitantes
-# DB_DATA_DIR, FOTOS_DIR e BACKUP_DIR no .env apontam para banco/, fotos/ e
-# backup/ dentro de /mnt/sstv-sicav. Ajuste se o mount tiver outro ponto.
+# DB_DATA_DIR e FOTOS_DIR no .env apontam para banco/ e fotos/ dentro de
+# /mnt/sstv-sicav; BACKUP_DIR aponta para /mnt/sstv-dados/backup-sistemas/Sicav.
+# Ajuste se os mounts tiverem outros pontos.
 
 # Preflight: recusa senha placeholder, APP_ENV != production e drive desmontado
 ./scripts/preflight.sh
@@ -218,14 +221,15 @@ vim .env
 ./scripts/deploy_sicav.sh
 ```
 
-Os dados persistentes ficam todos em `/mnt/sstv-sicav` (RAID6): banco em
-`banco/`, fotos em `fotos/` e staging dos backups em `backup/` (padrões do
-`docker-compose.yml`/`.env`).
+Os dados persistentes de banco/fotos ficam em `/mnt/sstv-sicav` (RAID6):
+banco em `banco/` e fotos em `fotos/` (padrões do `docker-compose.yml`/`.env`);
+o staging dos backups fica em `/mnt/sstv-dados/backup-sistemas/Sicav`.
 
 > **Guarda de mount:** se o RAID6 não estiver montado, o Docker cria
 > `/mnt/sstv-sicav` como pasta comum no disco do sistema e os dados caem no
-> lugar errado. O `preflight.sh` aborta se o mount estiver ausente ou se alguma
-> das pastas (`banco/`, `fotos/`, `backup/`) estiver fora dele. Para o boot
+> lugar errado. O `preflight.sh` aborta se o mount estiver ausente, se
+> `banco/`/`fotos/` estiverem fora dele, ou se `BACKUP_DIR` cair no filesystem
+> raiz. Para o boot
 > automático, instale as unidades versionadas — o `AssertPathIsMountPoint`
 > falha o serviço se `/mnt/sstv-sicav` não estiver montado:
 >
@@ -244,21 +248,23 @@ parada (nunca copie arquivos do InnoDB com o MySQL em execução):
 
 ```bash
 docker compose down
-sudo mkdir -p /mnt/sstv-sicav/banco /mnt/sstv-sicav/fotos /mnt/sstv-sicav/backup
+sudo mkdir -p /mnt/sstv-sicav/banco /mnt/sstv-sicav/fotos
+sudo mkdir -p /mnt/sstv-dados/backup-sistemas/Sicav
 sudo chown 999:999 /mnt/sstv-sicav/banco
 sudo chown 1000:1000 /mnt/sstv-sicav/fotos
 sudo rsync -aHAX --numeric-owner --sparse /mnt/visitantes/mysql/ /mnt/sstv-sicav/banco/
 sudo rsync -aHAX --numeric-owner /mnt/visitantes/fotos/ /mnt/sstv-sicav/fotos/
-[ -d /mnt/visitantes/backups ] && sudo rsync -aHAX --numeric-owner /mnt/visitantes/backups/ /mnt/sstv-sicav/backup/
+[ -d /mnt/visitantes/backups ] && sudo rsync -aHAX --numeric-owner /mnt/visitantes/backups/ /mnt/sstv-dados/backup-sistemas/Sicav/
 # Confira o .env: DB_DATA_DIR=/mnt/sstv-sicav/banco, FOTOS_DIR=/mnt/sstv-sicav/fotos
-# e BACKUP_DIR=/mnt/sstv-sicav/backup
+# e BACKUP_DIR=/mnt/sstv-dados/backup-sistemas/Sicav
 ./scripts/preflight.sh
 ./scripts/deploy_sicav.sh
 ```
 
 Mantenha as cópias antigas até validar login, schemas, fotos e backup no novo
-local; só então remova-as. O `preflight.sh` também falha se alguma pasta de
-dados estiver fora do mount `/mnt/sstv-sicav`.
+local; só então remova-as. O `preflight.sh` também falha se banco/fotos
+estiverem fora do mount `/mnt/sstv-sicav` ou se `BACKUP_DIR` estiver no
+filesystem raiz.
 
 #### 4. Acesso e firewall
 
@@ -365,9 +371,10 @@ UPDATE usuarios SET ativo = 0 WHERE usuario IN ('admin', 'supervisor');
 
 ### Backup e restauração
 
-Banco (`banco/`), fotos (`fotos/`) e staging dos backups (`backup/`) ficam juntos
-em `/mnt/sstv-sicav` (RAID6). A cópia de verdade vai para `BACKUP_REMOTE`, em
-outro host/disco — perder o RAID6 não pode custar o banco **e** as fotos.
+Banco (`banco/`) e fotos (`fotos/`) ficam em `/mnt/sstv-sicav` (RAID6); o
+staging dos backups fica em `BACKUP_DIR` (`/mnt/sstv-dados/backup-sistemas/Sicav`),
+em outro drive. A cópia de verdade vai para `BACKUP_REMOTE`, em outro
+host/disco — perder o RAID6 não pode custar o banco **e** as fotos.
 
 `scripts/backup.sh` faz dump consistente (`--single-transaction`), empacota as
 fotos, gera `SHA256SUMS`, criptografa com GPG (há CPF/telefone/e-mail/fotos no
@@ -394,10 +401,10 @@ Cada execução gera `sicav-backup-<timestamp>.tar.gz` (contém `db.sql.gpg`,
 arquivo. O timer roda diariamente às 03:17 com `Persistent=true` (se o host
 estiver desligado, o backup roda no próximo boot).
 
-> **`BACKUP_DIR` continua no mesmo drive por padrão** — isso protege contra
-> erro humano, não contra falha do disco. Configure `BACKUP_REMOTE` (rsync para
-> outro host) para ter uma cópia realmente separada. O script recusa enviar
-> para o remoto sem criptografia.
+> **`BACKUP_DIR` fica em outro drive por padrão** (`/mnt/sstv-dados`) — isso
+> protege contra falha do RAID6 de dados, mas não contra falha daquele drive.
+> Configure `BACKUP_REMOTE` (rsync para outro host) para ter uma cópia
+> realmente separada. O script recusa enviar para o remoto sem criptografia.
 
 #### Restauração
 
@@ -556,7 +563,7 @@ Variáveis lidas pelo `docker-compose.yml` a partir do `.env` (não commitado):
 | `PMA_PORT` | `8081` | Porta do phpMyAdmin — **apenas no override de desenvolvimento** |
 | `BACKUP_GPG_RECIPIENT` | — | **Obrigatório em produção**: destinatário da chave pública GPG |
 | `BACKUP_REMOTE` | — | **Obrigatório em produção**: destino rsync em outro host/disco |
-| `BACKUP_DIR` | `/mnt/sstv-sicav/backup` | Staging local dos backups (cópia real via `BACKUP_REMOTE`) |
+| `BACKUP_DIR` | `/mnt/sstv-dados/backup-sistemas/Sicav` | Staging local dos backups, no drive dedicado (cópia real via `BACKUP_REMOTE`) |
 
 `VISITORPASS_ADMIN_INITIAL_PASSWORD` precisa permanecer no `.env` mesmo após o
 primeiro boot (o preflight a valida em todo deploy), mas **não é reutilizada**

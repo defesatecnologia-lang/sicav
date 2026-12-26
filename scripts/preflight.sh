@@ -3,9 +3,9 @@
 # Preflight de deploy do SICAV.
 #
 # Recusa configuracoes inseguras (ambiente de dev, senhas placeholder/fracas)
-# e garante que todos os dados estao em /mnt/sstv-sicav, ponto de montagem do
-# RAID6 — sem isso o Docker cria as pastas no disco raiz e os dados vao parar
-# no lugar errado.
+# e garante que banco/fotos estao em /mnt/sstv-sicav, ponto de montagem do
+# RAID6 (os backups ficam em BACKUP_DIR, outro drive montado) — sem isso o
+# Docker cria as pastas no disco raiz e os dados vao parar no lugar errado.
 #
 # Uso:
 #   ./scripts/preflight.sh            # modo producao (rigoroso)
@@ -165,17 +165,25 @@ else
 
     DB_DATA_DIR="${DB_DATA_DIR:-$DATA_ROOT/banco}"
     FOTOS_DIR="${FOTOS_DIR:-$DATA_ROOT/fotos}"
-    BACKUP_DIR="${BACKUP_DIR:-$DATA_ROOT/backup}"
+    BACKUP_DIR="${BACKUP_DIR:-/mnt/sstv-dados/backup-sistemas/Sicav}"
     check_data_dir "banco"  "$DB_DATA_DIR" 999
     check_data_dir "fotos"  "$FOTOS_DIR" 1000
 
-    for dir in "$DB_DATA_DIR" "$FOTOS_DIR" "$BACKUP_DIR"; do
+    for dir in "$DB_DATA_DIR" "$FOTOS_DIR"; do
         [[ -d "$dir" ]] || fail "Pasta de dados nao existe: $dir. Crie-a dentro de $DATA_ROOT antes do deploy."
         dir_mount="$(findmnt -T "$dir" -n -o TARGET 2>/dev/null || true)"
         [[ "$dir_mount" == "$root_mount" ]] || \
-            fail "$dir nao esta em $DATA_ROOT (mount: ${dir_mount:-indefinido}). Todos os dados devem ficar no mesmo RAID6."
+            fail "$dir nao esta em $DATA_ROOT (mount: ${dir_mount:-indefinido}). Banco e fotos devem ficar no mesmo RAID6."
     done
-    echo "    Todos os dados em $root_mount"
+
+    # Backups ficam fora do RAID6 de dados, mas tambem nao podem cair no
+    # filesystem raiz: exige pasta existente sobre algum mount nao-raiz.
+    [[ -d "$BACKUP_DIR" ]] || fail "Pasta de backup nao existe: $BACKUP_DIR. Crie-a no drive de backup antes do deploy."
+    backup_mount="$(findmnt -T "$BACKUP_DIR" -n -o TARGET 2>/dev/null || true)"
+    [[ -n "$backup_mount" && "$backup_mount" != "/" ]] || \
+        fail "BACKUP_DIR ($BACKUP_DIR) esta no filesystem raiz (mount: ${backup_mount:-indefinido}). Monte o drive de backup antes do deploy."
+    echo "    backup: $BACKUP_DIR (mount: $backup_mount)"
+    echo "    Banco e fotos em $root_mount"
 fi
 
 # ---------------------------------------------------------------------------

@@ -7,6 +7,8 @@ unset($_SESSION['error']);
 
 $timeout = isset($_GET['timeout']) && $_GET['timeout'] == 1;
 $concurrent = isset($_GET['concurrent']) && $_GET['concurrent'] == 1;
+$expired = isset($_GET['expired']) && $_GET['expired'] == 1;
+$revoked = isset($_GET['revoked']) && $_GET['revoked'] == 1;
 
 ?>
 <style nonce="<?= htmlspecialchars($GLOBALS['CSP_NONCE'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
@@ -199,6 +201,18 @@ body > .footer .developer-name {
             <strong>Sessão encerrada automaticamente.</strong><br>
             Sua conta foi acessada em outro dispositivo e este navegador foi desconectado.
             Os cookies de acesso foram limpos — entre novamente para continuar.
+        </div>
+        <?php endif; ?>
+        <?php if ($expired): ?>
+        <div class="alert alert-warning mt-2 text-center">
+            <strong>Sessão expirada.</strong><br>
+            O tempo máximo de sessão foi atingido. Faça login novamente para continuar.
+        </div>
+        <?php endif; ?>
+        <?php if ($revoked): ?>
+        <div class="alert alert-warning mt-2 text-center">
+            <strong>Sessão encerrada.</strong><br>
+            Sua sessão foi encerrada. Faça login novamente para continuar.
         </div>
         <?php endif; ?>
     </div>

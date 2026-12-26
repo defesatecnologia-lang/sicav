@@ -4,7 +4,7 @@
             alt="Sistema de Gerenciamento e Controle de Visitantes" class="footer-logo">
         <span class="text-muted small">
             Sistema de Gerenciamento e Controle de Visitantes &copy; <?php echo date('Y'); ?> -
-            <span class="developer-name">Beta +</span>
+            <!--<span class="developer-name">Beta +</span> -->
             <span class="badge bg-secondary ms-1" title="Versão do sistema">
                 <?= htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : 'v1.0.0', ENT_QUOTES, 'UTF-8') ?>
             </span>
@@ -45,9 +45,12 @@ const tempoMaximo = <?= SESSION_TIMEOUT ?>;
 const alertTime = 60;
 
 document.addEventListener('DOMContentLoaded', function() {
-    function getLogoutUrl() {
+    function getLogoutUrl(reason) {
         const base = BASE_URL.endsWith('/') ? BASE_URL : `${BASE_URL}/`;
-        return `${base}index.php?page=logout&timeout=1`;
+        // Preserva o motivo real do encerramento (concorrente/expirada/
+        // encerrada) para a tela de login nao mostrar sempre "inatividade".
+        const param = ['concurrent', 'expired', 'revoked'].includes(reason) ? reason : 'timeout';
+        return `${base}index.php?page=logout&${param}=1`;
     }
 
     function getRenewSessionUrl() {
@@ -92,9 +95,9 @@ document.addEventListener('DOMContentLoaded', function() {
         if (countdownEl) countdownEl.textContent = timeLeft;
     }
 
-    function endSession() {
+    function endSession(reason) {
         clearAllTimers();
-        window.location.href = getLogoutUrl();
+        window.location.href = getLogoutUrl(reason);
     }
 
     function resetCountdown() {
@@ -255,12 +258,15 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch(BASE_URL + 'index.php?page=api/session_check', {
                 credentials: 'same-origin'
             })
-            .then(res => {
-                if (res.status === 401) endSession();
-                return res.json();
-            })
-            .then(data => {
-                if (data.status === 'expired') endSession();
+            .then(res => res.json().then(data => ({
+                status: res.status,
+                data
+            })))
+            .then(({ status, data }) => {
+                // 401 traz o motivo real (concorrente/expirada/encerrada);
+                // qualquer outro status (503 de erro transitorio, 200) nao
+                // encerra a sessao.
+                if (status === 401 || data.status === 'expired') endSession(data.reason);
                 else if (data.time_left) {
                     const activeRecently = (Date.now() - lastActivityPingAt) < 15000;
                     if (!activeRecently && Math.abs(data.time_left - timeLeft) > 5) {

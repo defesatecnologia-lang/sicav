@@ -17,7 +17,7 @@
 # RAID6. Ajuste via .env se necessario:
 #   DB_DATA_DIR - pasta do MySQL (default: /mnt/sstv-sicav/banco)
 #   FOTOS_DIR   - pasta de fotos (default: /mnt/sstv-sicav/fotos)
-#   BACKUP_DIR  - staging dos backups (default: /mnt/sstv-sicav/backup)
+#   BACKUP_DIR  - staging dos backups (default: /mnt/sstv-dados/backup-sistemas/Sicav)
 #   NGINX_PORT  - porta externa do sistema (default: 3000)
 services:
   app:

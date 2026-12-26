@@ -114,7 +114,15 @@ function verificarTimeout($isApi = false, $tempo_maximo = SESSION_TIMEOUT)
         exit;
     }
 
-    $_SESSION['ultimo_acesso'] = time();
+    // session_check (poll passivo do footer) e renovar_sessao (com rate
+    // limit proprio) NAO contam como atividade: renova-los aqui tornava a
+    // expiracao por inatividade inalcancavel com a aba aberta (o poll a
+    // cada 30s zerava o contador) e matava as checagens de inatividade
+    // dentro desses endpoints.
+    $paginaAtual = $_GET['page'] ?? '';
+    if (!in_array($paginaAtual, ['api/session_check', 'api/renovar_sessao'], true)) {
+        $_SESSION['ultimo_acesso'] = time();
+    }
 
     return max(0, $time_left);
 }
@@ -125,40 +133,47 @@ function enforceUniqueSession(bool $isApi = false): void
         return;
     }
 
+    // Cada motivo tem mensagem/redirect proprios (antes tudo virava
+    // "acessada em outro dispositivo", inclusive erro de banco).
+    $motivos = [
+        'mismatch' => ['concurrent', 'concurrent_login', 'Sua conta foi acessada em outro dispositivo.'],
+        'expired' => ['expired', 'expired', 'Sessao expirada. Faca login novamente.'],
+        'revoked' => ['revoked', 'revoked', 'Sua sessao foi encerrada. Faca login novamente.'],
+        'no_row' => ['revoked', 'revoked', 'Sua sessao foi encerrada. Faca login novamente.'],
+        'no_token' => ['revoked', 'revoked', 'Sua sessao foi encerrada. Faca login novamente.'],
+    ];
+
     $usuarioId = currentUserId();
     $sessionToken = $_SESSION['session_token'] ?? null;
     if (!$usuarioId || !$sessionToken) {
-        clearLocalSessionState();
-        if ($isApi) {
-            http_response_code(401);
-            header('Content-Type: application/json; charset=UTF-8');
-            echo json_encode([
-                'success' => false,
-                'status' => 'expired',
-                'reason' => 'concurrent_login',
-                'message' => 'Sessao invalida. Realize login novamente.'
-            ]);
-            exit;
+        $reason = 'no_token';
+    } else {
+        try {
+            $db = new database();
+            $reason = checkUniqueSession($db, $usuarioId, $sessionToken);
+        } catch (Throwable $e) {
+            error_log('Erro ao validar sessao unica: ' . $e->getMessage());
+            $reason = 'db_error';
         }
-
-        header('Location: index.php?page=login&concurrent=1');
-        exit;
     }
 
-    try {
-        $db = new database();
-        $valid = isUniqueSessionValid($db, $usuarioId, $sessionToken);
-    } catch (Throwable $e) {
-        error_log('Erro ao validar sessao unica: ' . $e->getMessage());
-        $valid = false;
-    }
-
-    if ($valid) {
+    if ($reason === 'valid') {
         return;
     }
 
+    if ($reason === 'db_error') {
+        // Falha transitoria de banco nao derruba a sessao local (a linha em
+        // user_sessions continua valida e o proximo request revalida): o
+        // comportamento anterior encerrava o login com a mensagem errada de
+        // "outro dispositivo" a cada soluço do banco.
+        error_log('Sessao unica nao validada por erro de banco; mantendo a sessao local.');
+        return;
+    }
+
+    [$param, $apiReason, $message] = $motivos[$reason] ?? $motivos['revoked'];
+
     clearLocalSessionState();
-    logEvent('SESSION_REVOKED', ['reason' => 'concurrent_login']);
+    logEvent('SESSION_REVOKED', ['reason' => $apiReason]);
 
     if ($isApi) {
         http_response_code(401);
@@ -166,13 +181,13 @@ function enforceUniqueSession(bool $isApi = false): void
         echo json_encode([
             'success' => false,
             'status' => 'expired',
-            'reason' => 'concurrent_login',
-            'message' => 'Sua conta foi acessada em outro dispositivo.'
+            'reason' => $apiReason,
+            'message' => $message,
         ]);
         exit;
     }
 
-    header('Location: index.php?page=login&concurrent=1');
+    header('Location: index.php?page=login&' . $param . '=1');
     exit;
 }
 

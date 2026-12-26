@@ -151,6 +151,55 @@ class SessionTest extends TestCase
         $this->assertFalse(isUniqueSessionValid($db, 7, 'token'));
     }
 
+    public function testCheckUniqueSessionDistinguishesMismatchFromOtherReasons(): void
+    {
+        $base = [
+            'active' => 1,
+            'revoked_at' => null,
+            'expires_at' => date('Y-m-d H:i:s', time() + 3600),
+            'session_token_hash' => hash('sha256', 'token-atual'),
+        ];
+
+        // Token substituido por outro login: unico caso de concorrente real.
+        $db = new FakeSessionDb([(object) $base]);
+        $this->assertSame('mismatch', checkUniqueSession($db, 7, 'token-antigo'));
+
+        // Expirada nao e "outro dispositivo".
+        $expired = (object) [...$base, 'expires_at' => date('Y-m-d H:i:s', time() - 3600)];
+        $db = new FakeSessionDb([$expired]);
+        $this->assertSame('expired', checkUniqueSession($db, 7, 'token-atual'));
+
+        // Logout/bloqueio revogando a linha.
+        $revoked = (object) [...$base, 'active' => 0, 'revoked_at' => date('Y-m-d H:i:s')];
+        $db = new FakeSessionDb([$revoked]);
+        $this->assertSame('revoked', checkUniqueSession($db, 7, 'token-atual'));
+
+        $inactive = (object) [...$base, 'active' => 0];
+        $db = new FakeSessionDb([$inactive]);
+        $this->assertSame('revoked', checkUniqueSession($db, 7, 'token-atual'));
+
+        $db = new FakeSessionDb([]);
+        $this->assertSame('no_row', checkUniqueSession($db, 7, 'token-atual'));
+
+        $db = new FakeSessionDb([(object) $base]);
+        $this->assertSame('no_token', checkUniqueSession($db, 7, null));
+        $this->assertSame('valid', checkUniqueSession($db, 7, 'token-atual'));
+    }
+
+    public function testCheckUniqueSessionReturnsDbErrorWhenSelectFails(): void
+    {
+        $db = new FakeSessionDb([(object) [
+            'active' => 1,
+            'revoked_at' => null,
+            'expires_at' => date('Y-m-d H:i:s', time() + 3600),
+            'session_token_hash' => hash('sha256', 'token'),
+        ]]);
+        $db->selectStatus = 'error';
+
+        $this->assertSame('db_error', checkUniqueSession($db, 7, 'token'));
+        $this->assertFalse(isUniqueSessionValid($db, 7, 'token'));
+    }
+
     public function testPurgeExpiredSessionsDeletesOnlyExpired(): void
     {
         $db = new FakeSessionDb();
@@ -227,6 +276,7 @@ class FakeSessionDb extends database
     public array $deletes = [];
     public array $selects = [];
     public string $insertStatus = 'success';
+    public string $selectStatus = 'success';
     public int $select1Failures = 0;
 
     public function __construct(private array $rows = [])
@@ -240,7 +290,10 @@ class FakeSessionDb extends database
             $this->select1Failures--;
             return ['status' => 'error', 'data' => []];
         }
-        return ['status' => 'success', 'data' => $this->rows];
+        return [
+            'status' => $this->selectStatus,
+            'data' => $this->selectStatus === 'success' ? $this->rows : [],
+        ];
     }
 
     public function insert(string $sql, array $params = []): array

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../inc/single_session.php';
 
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -42,6 +43,15 @@ if (isset($_POST['id'])) {
         $_SESSION['erro'] = 'Não é possível excluir o último administrador do sistema!';
         header('Location: index.php?page=listarUsuario');
         exit;
+    }
+
+    // Encerra a sessao ativa antes da exclusao (o CASCADE da FK tambem
+    // apagaria a linha, mas nao depender dele cobre bancos restaurados de
+    // versoes antigas do schema).
+    try {
+        invalidateUniqueSession($db, $id);
+    } catch (Throwable $e) {
+        error_log('Falha ao encerrar sessao de usuario excluido: ' . $e->getMessage());
     }
 
     $sql = "DELETE FROM usuarios WHERE id = :id";
