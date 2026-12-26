@@ -15,11 +15,6 @@
       <code><![CDATA[$stats]]></code>
     </UnusedVariable>
   </file>
-  <file src="src/Database.php">
-    <PossiblyUnusedMethod>
-      <code><![CDATA[query]]></code>
-    </PossiblyUnusedMethod>
-  </file>
   <file src="src/HttpException.php">
     <PossiblyUnusedMethod>
       <code><![CDATA[getContentType]]></code>
