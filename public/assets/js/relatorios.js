@@ -127,7 +127,7 @@ class RelatorioVisitantes {
         },
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
-        order: [[0, "desc"]],
+        order: [[9, "desc"]], // Data de Entrada (a 1a coluna agora e a foto)
         responsive: true,
         processing: true,
         serverSide: false,
@@ -138,7 +138,17 @@ class RelatorioVisitantes {
         dom: '<"row"<"col-sm-12 col-md-6"l><"col-sm-12 col-md-6"f>>rt<"row"<"col-sm-12 col-md-5"i><"col-sm-12 col-md-7"p>>',
         columns: [
           {
-            data: "id",
+            // Miniatura da foto do visitante (supervisor ve o original via
+            // get_photo). Sem foto cadastrada, placeholder com icone.
+            data: "foto",
+            render: (data, type, row) => {
+              if (type !== "display") return "";
+              if (data && row.id) {
+                return `<img src="?page=api/get_photo&vid=${encodeURIComponent(row.id)}" alt="" class="img-thumbnail u-object-cover-50">`;
+              }
+              return `<div class="bg-light rounded d-flex align-items-center justify-content-center u-avatar-placeholder-50"><i class="fas fa-user text-muted"></i></div>`;
+            },
+            orderable: false,
             width: "70px",
             className: "dt-center",
           },
@@ -301,6 +311,9 @@ class RelatorioVisitantes {
     document
       .getElementById("btnExportarPdfRelatorio")
       ?.addEventListener("click", () => this.exportarPDF());
+    document
+      .getElementById("btnVisualizarRelatorio")
+      ?.addEventListener("click", () => this.visualizarRelatorio());
     document
       .getElementById("btnImprimirRelatorio")
       ?.addEventListener("click", () => this.imprimirRelatorio());
@@ -488,7 +501,7 @@ class RelatorioVisitantes {
                 <table class="table table-striped table-bordered">
                     <thead>
                         <tr>
-                            <th>ID</th>
+                            <th>Foto</th>
                             <th>Nome</th>
                             <th>CPF</th>
                             <th>Placa</th>
@@ -504,7 +517,11 @@ class RelatorioVisitantes {
     dados.forEach((item) => {
       html += `
                 <tr>
-                    <td>${esc(item.id)}</td>
+                    <td>${
+                      item.foto && item.id
+                        ? `<img src="?page=api/get_photo&vid=${encodeURIComponent(item.id)}" alt="" class="img-thumbnail u-object-cover-50">`
+                        : `<div class="bg-light rounded d-flex align-items-center justify-content-center u-avatar-placeholder-50"><i class="fas fa-user text-muted"></i></div>`
+                    }</td>
                     <td>${esc(item.nome_completo || "-")}</td>
                     <td>${
                       item.numero_cpf
@@ -712,11 +729,6 @@ class RelatorioVisitantes {
             <div class="row">
                 <div class="col-md-4 text-center mb-3">
                     ${fotoHtml}
-                    <div class="mt-2">
-                        <small class="text-muted">ID: ${
-                          dados.id || "N/A"
-                        }</small>
-                    </div>
                 </div>
                 <div class="col-md-8">
                     <div class="table-responsive">
@@ -966,28 +978,39 @@ class RelatorioVisitantes {
     }
   }
 
-  imprimirRelatorio() {
+  // HTML completo do relatorio (tabela atual, sem a coluna de acoes) para
+  // abrir em nova janela — usado tanto pela visualizacao no navegador
+  // (com barra de ferramentas) quanto pela impressao direta.
+  montarHtmlRelatorio(mostrarBarraFerramentas = false) {
+    const tabelaElement = document.getElementById("tabelaRelatorios");
+    if (!tabelaElement) {
+      throw new Error("Tabela não encontrada");
+    }
 
-    try {
-      const tabelaElement = document.getElementById("tabelaRelatorios");
-      if (!tabelaElement) {
-        throw new Error("Tabela não encontrada");
-      }
+    // Clonar a tabela para impressão/visualização
+    const tabelaClone = tabelaElement.cloneNode(true);
 
-      // Clonar a tabela para impressão
-      const tabelaClone = tabelaElement.cloneNode(true);
+    // Remover coluna de ações da cópia
+    $(tabelaClone).find("th:last, td:last").remove();
 
-      // Remover coluna de ações da cópia
-      $(tabelaClone).find("th:last, td:last").remove();
+    // Base explicita: as fotos usam URL relativa (?page=api/get_photo...) e
+    // a nova janela precisa resolve-la para o index.php atual.
+    const baseUrl = window.location.origin + window.location.pathname;
+    const barraFerramentas = mostrarBarraFerramentas
+      ? `
+                        <div class="no-print" style="margin-bottom:16px;padding:10px;background:#f1f5fa;border:1px solid #d7e1ee;border-radius:6px;display:flex;gap:8px;align-items:center;">
+                            <button id="btnImprimirVisualizacao" type="button" style="background:#007bff;color:#fff;border:none;padding:8px 18px;border-radius:4px;cursor:pointer;font-size:14px;">&#128438; Imprimir</button>
+                            <span style="color:#555;font-size:12px;">Visualizando no navegador — use Imprimir (ou Ctrl+P) quando estiver pronto. As fotos podem demorar alguns instantes para carregar.</span>
+                        </div>`
+      : "";
 
-      // Criar janela de impressão
-      const janela = window.open("", "_blank");
-      janela.document.write(`
+    return `
                 <!DOCTYPE html>
                 <html>
                     <head>
                         <title>Relatório de Visitantes</title>
                         <meta charset="UTF-8">
+                        <base href="${baseUrl}">
                         <style>
                             body { 
                                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
@@ -1025,7 +1048,12 @@ class RelatorioVisitantes {
                             td { 
                                 padding: 6px; 
                                 border: 1px solid #ddd; 
-                                vertical-align: top;
+                                vertical-align: middle;
+                            }
+                            td img { 
+                                width: 50px; 
+                                height: 50px; 
+                                object-fit: cover; 
                             }
                             tr:nth-child(even) {
                                 background-color: #f8f9fa;
@@ -1053,6 +1081,7 @@ class RelatorioVisitantes {
                         </style>
                     </head>
                     <body>
+                        ${barraFerramentas}
                         <div class="header">
                             <h2>Relatório de Visitantes</h2>
                             <div class="info">
@@ -1070,15 +1099,49 @@ class RelatorioVisitantes {
                         </div>
                     </body>
                 </html>
-            `);
-      janela.document.close();
+            `;
+  }
 
-      // Esperar o conteúdo carregar e imprimir
+  abrirJanelaRelatorio(html) {
+    const janela = window.open("", "_blank");
+    if (!janela) {
+      throw new Error(
+        "O navegador bloqueou a nova janela. Permita pop-ups para este site."
+      );
+    }
+    janela.document.write(html);
+    janela.document.close();
+    return janela;
+  }
+
+  // Botao Visualizar: abre o relatorio formatado em nova guia/aba do
+  // navegador (com as fotos) SEM imprimir; a barra superior tem o botao
+  // Imprimir (oculta na impressao via .no-print).
+  visualizarRelatorio() {
+    try {
+      const janela = this.abrirJanelaRelatorio(this.montarHtmlRelatorio(true));
+      const btnImprimir = janela.document.getElementById(
+        "btnImprimirVisualizacao"
+      );
+      if (btnImprimir) {
+        btnImprimir.addEventListener("click", () => janela.print());
+      }
+      janela.focus();
+    } catch (error) {
+      this.mostrarErro("Erro ao preparar visualização: " + error.message);
+    }
+  }
+
+  imprimirRelatorio() {
+    try {
+      const janela = this.abrirJanelaRelatorio(
+        this.montarHtmlRelatorio(false)
+      );
+      // Esperar o conteúdo (incl. fotos) carregar e imprimir
       setTimeout(() => {
         janela.focus();
         janela.print();
-        // janela.close(); // Comente esta linha se quiser manter aberto para visualização
-      }, 500);
+      }, 800);
     } catch (error) {
       this.mostrarErro("Erro ao preparar impressão: " + error.message);
     }
@@ -1204,6 +1267,13 @@ function exportarCSV() {
 function exportarPDF() {
   if (window.relatorio) {
     window.relatorio.exportarPDF();
+  } else {
+  }
+}
+
+function visualizarRelatorio() {
+  if (window.relatorio) {
+    window.relatorio.visualizarRelatorio();
   } else {
   }
 }

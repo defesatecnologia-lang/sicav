@@ -42,13 +42,15 @@
 
 | Perfil | Acesso a dados de visitantes |
 |---|---|
-| `user` (portaria) | Cadastrar, listar ativos, ver foto, buscar cadastro anterior para reutilização |
-| `supervisor` | Relatórios, detalhes, estatísticas e exportação (auditados) |
+| `user` (portaria) | Cadastrar, listar ativos, buscar cadastro anterior para reutilização; visualiza apenas a **prévia reduzida** da foto (o arquivo original é restrito a supervisor/admin) |
+| `supervisor` | Relatórios, detalhes, estatísticas, exportação e foto original do visitante (leitura auditada; tentativa sem sessão é registrada) |
 | `admin` | Usuários, auditoria completa (leitura/exportação auditadas) |
 
 Revisão trimestral obrigatória: contas `admin`/`supervisor` ativas e eventos
 `AUDIT` de leitura/exportação (`VISITOR_DATA_EXPORT`, `AUDIT_DATA_EXPORT`,
-`VISITOR_REPORT_QUERY`) em `docker compose logs app | grep AUDIT`.
+`VISITOR_REPORT_QUERY`, `VISITOR_PHOTO_READ` com `photo_size` preview/original)
+e tentativas sem sessão de foto (`VISITOR_PHOTO_ACCESS_DENIED`) em
+`docker compose logs app | grep AUDIT`.
 Contas sem uso no período devem ser desativadas.
 
 ## 5. Direitos do titular — procedimento

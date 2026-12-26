@@ -130,6 +130,34 @@ class FotoUploadTest extends TestCase
         $this->assertStringNotContainsString('/../', $path);
     }
 
+    public function testGerarPreviaFotoRedimensionaParaLarguraMaxima(): void
+    {
+        $this->requireGd();
+
+        // 960x480 -> previa JPEG de 480x240 (o perfil user nunca recebe o original)
+        $img = imagecreatetruecolor(960, 480);
+        $red = imagecolorallocate($img, 255, 0, 0);
+        imagefill($img, 0, 0, $red);
+        ob_start();
+        imagepng($img);
+        $png = (string) ob_get_clean();
+
+        $preview = gerarPreviaFoto($png);
+        $this->assertNotNull($preview);
+        $info = getimagesizefromstring((string) $preview);
+        $this->assertSame('image/jpeg', $info['mime']);
+        $this->assertSame(480, $info[0]);
+        $this->assertSame(240, $info[1]);
+
+        // Nunca amplia: imagem menor continua no tamanho original.
+        $small = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=');
+        $previewSmall = gerarPreviaFoto((string) $small);
+        $this->assertNotNull($previewSmall);
+        $infoSmall = getimagesizefromstring((string) $previewSmall);
+        $this->assertSame(2, $infoSmall[0]);
+        $this->assertSame(2, $infoSmall[1]);
+    }
+
     public function testResolveSafePhotoAcceptsFileInsidePhotosDirectory(): void
     {
         $file = $this->tmpDir . '/visitante_123.png';
