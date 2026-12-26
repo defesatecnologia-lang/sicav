@@ -2,7 +2,7 @@
 # Para atualizar: ./scripts/pin-images.sh
 FROM composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 
-FROM php:8.6-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff
+FROM php:8.6-apache@sha256:2d32fba858407e43fb6693f2c90054dede2f4277c74380910c4482f4091491ac
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
