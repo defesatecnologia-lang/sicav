@@ -4,6 +4,19 @@ require_once __DIR__ . '/../inc/api_bootstrap.php';
 require_once __DIR__ . '/../inc/rate_limit.php';
 require_once __DIR__ . '/../inc/foto_helpers.php';
 
+$visitorId = isset($_GET['vid']) ? (int) $_GET['vid'] : 0;
+
+// Sem sessao nem chega ao endpoint: registra a tentativa anonima (o
+// apiRequireEndpointAccess abaixo responde 401 em seguida). Usuario
+// autenticado (qualquer perfil) pode VISUALIZAR, mas o perfil `user`
+// recebe apenas a previa reduzida — nunca o arquivo original.
+if (!isset($_SESSION['usuario'])) {
+    logEvent('VISITOR_PHOTO_ACCESS_DENIED', [
+        'visitor_id' => $visitorId,
+        'reason' => 'unauthenticated',
+    ]);
+}
+
 apiRequireEndpointAccess();
 
 try {
@@ -13,11 +26,12 @@ try {
     logApiException($e, ['context' => 'rate_limit']);
 }
 
-$visitorId = isset($_GET['vid']) ? (int) $_GET['vid'] : 0;
 if ($visitorId <= 0) {
     serveDefaultAvatar();
     exit;
 }
+
+$isPreview = !userHasAccess('supervisor');
 
 try {
     $db = new database();
@@ -28,12 +42,32 @@ try {
         if ($foto) {
             $fotoPath = resolverFotoSegura((string) $foto, __DIR__ . '/../fotos_visitantes');
             if ($fotoPath !== null && is_file($fotoPath) && isValidImage($fotoPath)) {
+                // Toda visualizacao de foto real fica na trilha de auditoria
+                // (quem, nivel, IP, request_id e se foi previa ou original).
+                logEvent('VISITOR_PHOTO_READ', [
+                    'visitor_id' => $visitorId,
+                    'photo_size' => $isPreview ? 'preview' : 'original',
+                ]);
+
+                if ($isPreview) {
+                    $bytes = @file_get_contents($fotoPath);
+                    $preview = $bytes !== false ? gerarPreviaFoto($bytes) : null;
+                    if ($preview !== null) {
+                        header('Content-Type: image/jpeg');
+                        header('Content-Disposition: inline');
+                        fotoResponseHeaders();
+                        echo $preview;
+                        exit;
+                    }
+                    // Sem GD nao ha como reduzir: nao entregar o original.
+                    serveDefaultAvatar();
+                    exit;
+                }
+
                 $ext = strtolower((string) pathinfo($fotoPath, PATHINFO_EXTENSION));
                 header('Content-Type: ' . mapImageMimeByExtension($ext));
-                // Foto e dado pessoal: nunca reutilizar de cache (navegador/proxy compartilhado).
-                header('Cache-Control: private, no-store, max-age=0');
-                header('Pragma: no-cache');
-                header('X-Content-Type-Options: nosniff');
+                header('Content-Disposition: inline');
+                fotoResponseHeaders();
                 readfile($fotoPath);
                 exit;
             }
@@ -43,6 +77,14 @@ try {
 } catch (Exception $e) {
     logApiException($e);
     serveDefaultAvatar();
+}
+
+function fotoResponseHeaders(): void
+{
+    // Foto e dado pessoal: nunca reutilizar de cache (navegador/proxy compartilhado).
+    header('Cache-Control: private, no-store, max-age=0');
+    header('Pragma: no-cache');
+    header('X-Content-Type-Options: nosniff');
 }
 
 function mapImageMimeByExtension(string $ext): string
@@ -64,9 +106,7 @@ function isValidImage(string $path): bool
 function serveDefaultAvatar(): void
 {
     // Mesma URL de uma foto real: nao cachear para nao mascarar foto cadastrada depois.
-    header('Cache-Control: private, no-store, max-age=0');
-    header('Pragma: no-cache');
-    header('X-Content-Type-Options: nosniff');
+    fotoResponseHeaders();
     $avatarPath = __DIR__ . '/../public/imagens/avatar.png';
     if (is_file($avatarPath) && isValidImage($avatarPath)) {
         header('Content-Type: image/png');

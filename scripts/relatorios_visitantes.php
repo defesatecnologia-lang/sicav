@@ -122,6 +122,9 @@ require_once __DIR__ . '/../inc/navbar.php';
                                             <button type="button" class="btn btn-danger me-md-2" id="btnExportarPdfRelatorio">
                                                 <i class="fas fa-file-pdf me-1"></i>PDF
                                             </button>
+                                            <button type="button" class="btn btn-outline-info me-md-2" id="btnVisualizarRelatorio">
+                                                <i class="fas fa-eye me-1"></i>Visualizar
+                                            </button>
                                             <button type="button" class="btn btn-info" id="btnImprimirRelatorio">
                                                 <i class="fas fa-print me-1"></i>Imprimir
                                             </button>
@@ -140,7 +143,7 @@ require_once __DIR__ . '/../inc/navbar.php';
                             <table id="tabelaRelatorios" class="table table-striped table-bordered w-100">
                                 <thead>
                                     <tr>
-                                        <th>ID</th>
+                                        <th>Foto</th>
                                         <th>Nome</th>
                                         <th>CPF</th>
                                         <th>Placa</th>

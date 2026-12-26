@@ -41,6 +41,54 @@ function resolverFotoSegura(string $foto, string $fotosDir): ?string
     return $candidato;
 }
 
+/**
+ * Previa reduzida da foto para o perfil `user`: reencoda em JPEG com largura
+ * maxima de $maxWidth (so reduz, nunca amplia), fundo branco para PNG com
+ * transparencia e sem metadados. O original em resolucao cheia so e servido
+ * a supervisor/admin — a previa basta para conferir/reutilizar na portaria
+ * e nao serve como download da foto original.
+ */
+function gerarPreviaFoto(string $bytes, int $maxWidth = 480): ?string
+{
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagescale')) {
+        return null;
+    }
+
+    $image = @imagecreatefromstring($bytes);
+    if ($image === false) {
+        return null;
+    }
+
+    $width = imagesx($image);
+
+    $scaled = $width > $maxWidth ? @imagescale($image, $maxWidth) : $image;
+    if ($scaled === false) {
+        return null;
+    }
+
+    // JPEG nao tem alpha: projeta sobre fundo branco num canvas truecolor.
+    // (GdImage: sem imagedestroy — deprecated no PHP 8.5, coleta por GC.)
+    $canvas = imagecreatetruecolor(imagesx($scaled), imagesy($scaled));
+    if ($canvas === false) {
+        return null;
+    }
+    $white = imagecolorallocate($canvas, 255, 255, 255);
+    if ($white !== false) {
+        imagefill($canvas, 0, 0, $white);
+    }
+    imagecopy($canvas, $scaled, 0, 0, 0, 0, imagesx($scaled), imagesy($scaled));
+
+    ob_start();
+    $encoded = imagejpeg($canvas, null, 75);
+    $preview = ob_get_clean();
+
+    if (!$encoded || $preview === false || $preview === '') {
+        return null;
+    }
+
+    return $preview;
+}
+
 function salvarFotoBase64(string $imageData, string $fotosDir): ?string
 {
     if ($imageData === '') {

@@ -327,8 +327,11 @@ function configurarIntegracaoReutilizacao() {
       originalIdInput.value = cadastro.id;
     }
 
-    // Carregar foto do cadastro anterior via endpoint protegido
-    if (cadastro.foto && cadastro.foto !== "N/A" && cadastro.foto !== "" && cadastro.id) {
+    // Carregar foto do cadastro anterior via endpoint protegido.
+    // Para o perfil user o servidor entrega apenas a previa reduzida.
+    const temFotoAnterior =
+      cadastro.foto && cadastro.foto !== "N/A" && cadastro.foto !== "" && cadastro.id;
+    if (temFotoAnterior) {
       devLog("🖼️ Carregando foto do cadastro anterior:", cadastro.foto);
 
       // Converter a imagem do servidor para base64

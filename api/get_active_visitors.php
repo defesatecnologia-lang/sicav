@@ -24,8 +24,7 @@ try {
             empresa,
             tipo_visita,
             data_entrada,
-            status,
-            foto_caminho as foto
+            status
         FROM visitorinfo 
         WHERE status = 1  
         ORDER BY data_entrada DESC, nome_completo ASC
