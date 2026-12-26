@@ -36,14 +36,21 @@ cleanupOldLoginAttempts($db);
 purgeExpiredSessions($db);
 cleanupOldRateLimits($db);
 
-$attempt = getLoginAttempt($db, $usuario, $ipAddress);
+try {
+    $attempt = getLoginAttempt($db, $usuario, $ipAddress);
+    $ipAttempt = getLoginAttempt($db, GLOBAL_IP_SCOPE, $ipAddress);
+} catch (Throwable $e) {
+    // Fail-closed: sem conseguir ler o contador/bloqueio, nao validar a
+    // senha — senao uma falha de banco desliga o limite de tentativas.
+    error_log('Falha ao consultar bloqueio de login: ' . $e->getMessage());
+    setLoginErrorAndRedirect($databaseErrorMessage);
+}
 if ($attempt['lock_until_ts'] > time()) {
     $restante = $attempt['lock_until_ts'] - time();
     $minutos = (int)ceil($restante / 60);
     setLoginErrorAndRedirect("Acesso temporariamente bloqueado. Tente novamente em {$minutos} minuto(s).");
 }
 
-$ipAttempt = getLoginAttempt($db, GLOBAL_IP_SCOPE, $ipAddress);
 if ($ipAttempt['lock_until_ts'] > time()) {
     $restante = $ipAttempt['lock_until_ts'] - time();
     $minutos = (int)ceil($restante / 60);
@@ -67,8 +74,13 @@ if ($isInactive) {
 }
 
 if ($isInvalid) {
-    $failure = registerLoginFailure($db, $usuario, $ipAddress, (int)$attempt['attempt_count'], MAX_LOGIN_ATTEMPTS);
-    $ipFailure = registerLoginFailure($db, GLOBAL_IP_SCOPE, $ipAddress, (int)$ipAttempt['attempt_count'], MAX_IP_LOGIN_ATTEMPTS);
+    try {
+        $failure = registerLoginFailure($db, $usuario, $ipAddress, (int)$attempt['attempt_count'], MAX_LOGIN_ATTEMPTS);
+        $ipFailure = registerLoginFailure($db, GLOBAL_IP_SCOPE, $ipAddress, (int)$ipAttempt['attempt_count'], MAX_IP_LOGIN_ATTEMPTS);
+    } catch (Throwable $e) {
+        error_log('Falha ao registrar tentativa invalida de login: ' . $e->getMessage());
+        setLoginErrorAndRedirect($databaseErrorMessage);
+    }
 
     logEvent('LOGIN_FAILURE', [
         'username' => $usuario,

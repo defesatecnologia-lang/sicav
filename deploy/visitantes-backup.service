@@ -1,7 +1,7 @@
 [Unit]
 Description=SICAV - backup diario (banco + fotos)
 Documentation=file:/opt/sistemas/sicav/README.md
-RequiresMountsFor=/mnt/sstv-sicav
+RequiresMountsFor=/mnt/sstv-sicav /mnt/sstv-dados
 AssertPathIsMountPoint=/mnt/sstv-sicav
 After=visitantes.service
 

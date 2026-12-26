@@ -332,7 +332,7 @@ function configurarIntegracaoReutilizacao() {
       devLog("🖼️ Carregando foto do cadastro anterior:", cadastro.foto);
 
       // Converter a imagem do servidor para base64
-      fetch(`../api/get_photo.php?vid=${encodeURIComponent(cadastro.id)}`)
+      fetch(`?page=api/get_photo&vid=${encodeURIComponent(cadastro.id)}`)
         .then((response) => {
           if (!response.ok) {
             throw new Error(`Erro ao carregar foto: ${response.status}`);
@@ -588,16 +588,24 @@ class VisitorSystem {
     }
   }
 
+  // d-none do Bootstrap usa !important: style.display sozinho nunca
+  // reexibe um botao escondido com essa classe (era o bug do "Ligar Camera").
+  toggleCameraButton(btn, visible) {
+    if (!btn) return;
+    btn.classList.toggle("d-none", !visible);
+    btn.style.display = visible ? "" : "none";
+  }
+
   updateCameraButtons(isCameraOn) {
     const captureBtn = document.getElementById("captureBtn");
     const retakeBtn = document.getElementById("retakeBtn");
     const turnOffCamBtn = document.getElementById("turnOffCamBtn");
     const turnOnCamBtn = document.getElementById("turnOnCamBtn");
 
-    if (captureBtn) captureBtn.style.display = isCameraOn ? "block" : "none";
-    if (retakeBtn) retakeBtn.style.display = "none";
-    if (turnOffCamBtn) turnOffCamBtn.style.display = isCameraOn ? "block" : "none";
-    if (turnOnCamBtn) turnOnCamBtn.style.display = isCameraOn ? "none" : "block";
+    this.toggleCameraButton(captureBtn, isCameraOn);
+    this.toggleCameraButton(retakeBtn, false);
+    this.toggleCameraButton(turnOffCamBtn, isCameraOn);
+    this.toggleCameraButton(turnOnCamBtn, !isCameraOn);
   }
 
   async startWebcam() {
@@ -774,7 +782,7 @@ class VisitorSystem {
       const temFoto = cadastro.foto && cadastro.foto !== "" && cadastro.foto !== "N/A";
       const fotoUrl =
         temFoto && cadastro.id
-          ? `../api/get_photo.php?vid=${encodeURIComponent(cadastro.id)}`
+          ? `?page=api/get_photo&vid=${encodeURIComponent(cadastro.id)}`
           : "";
       const fotoHTML = temFoto
         ? `<img src="${fotoUrl}" class="img-thumbnail u-object-cover-50">`
@@ -1006,8 +1014,8 @@ class VisitorSystem {
       </div>
     `;
     }
-    if (captureBtn) captureBtn.style.display = "none";
-    if (retakeBtn) retakeBtn.style.display = "inline-block";
+    this.toggleCameraButton(captureBtn, false);
+    this.toggleCameraButton(retakeBtn, true);
   }
 
   retakePhoto(showToastMessage = true) {
@@ -1017,8 +1025,8 @@ class VisitorSystem {
     const retakeBtn = document.getElementById("retakeBtn");
 
     if (photoPreview) photoPreview.innerHTML = "";
-    if (captureBtn) captureBtn.style.display = "inline-block";
-    if (retakeBtn) retakeBtn.style.display = "none";
+    this.toggleCameraButton(captureBtn, true);
+    this.toggleCameraButton(retakeBtn, false);
     if (showToastMessage && !this.suppressToasts) {
       showToast("Foto removida", "warning");
     }

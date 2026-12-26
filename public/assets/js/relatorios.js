@@ -702,7 +702,7 @@ class RelatorioVisitantes {
       }
     };
     const fotoHtml = dados.foto && dados.id
-      ? `<img src="../api/get_photo.php?vid=${encodeURIComponent(dados.id)}"
+      ? `<img src="?page=api/get_photo&vid=${encodeURIComponent(dados.id)}"
                class="img-fluid rounded shadow-sm u-detalhe-foto">`
       : `<div class="bg-light rounded d-flex align-items-center justify-content-center shadow-sm u-detalhe-foto-placeholder">
           <i class="fas fa-user fa-3x text-muted"></i>

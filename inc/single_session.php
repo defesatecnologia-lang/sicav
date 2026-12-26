@@ -176,43 +176,57 @@ function invalidateUniqueSession(database $db, int $usuarioId, ?string $token = 
     );
 }
 
-function isUniqueSessionValid(database $db, int $usuarioId, ?string $token): bool
+/**
+ * Classifica a sessao unica: 'valid', 'no_token', 'no_row', 'revoked',
+ * 'expired', 'mismatch' ou 'db_error'. Antes tudo que nao era valido
+ * virava "login concorrente" — inclusive erro de banco e expiracao — e o
+ * operador recebia a mensagem de outro dispositivo para qualquer falha.
+ * So 'mismatch' e login concorrente de verdade (outro login substituiu o
+ * token desta linha). Efeito colateral quando valida: atualiza
+ * session_id/ip/ua/last_seen, como o antigo isUniqueSessionValid().
+ */
+function checkUniqueSession(database $db, int $usuarioId, ?string $token): string
 {
     if (!$token) {
-        return false;
+        return 'no_token';
     }
 
-    ensureUserSessionsTable($db);
-    $result = $db->select(
-        "SELECT session_token_hash, session_id, active, expires_at, revoked_at
-         FROM user_sessions
-         WHERE usuario_id = :usuario_id
-         LIMIT 1",
-        [':usuario_id' => $usuarioId]
-    );
+    try {
+        ensureUserSessionsTable($db);
+        $result = $db->select(
+            "SELECT session_token_hash, session_id, active, expires_at, revoked_at
+             FROM user_sessions
+             WHERE usuario_id = :usuario_id
+             LIMIT 1",
+            [':usuario_id' => $usuarioId]
+        );
+    } catch (Throwable $e) {
+        error_log('Erro ao validar sessao unica: ' . $e->getMessage());
+        return 'db_error';
+    }
 
-    if (($result['status'] ?? '') !== 'success' || empty($result['data'])) {
-        return false;
+    if (($result['status'] ?? '') !== 'success') {
+        return 'db_error';
+    }
+
+    if (empty($result['data'])) {
+        return 'no_row';
     }
 
     $row = $result['data'][0];
-    if ((int)($row->active ?? 0) !== 1) {
-        return false;
-    }
-
-    if (!empty($row->revoked_at)) {
-        return false;
+    if ((int)($row->active ?? 0) !== 1 || !empty($row->revoked_at)) {
+        return 'revoked';
     }
 
     if (!empty($row->expires_at)) {
         $expiresTs = strtotime((string) $row->expires_at);
         if ($expiresTs !== false && $expiresTs < time()) {
-            return false;
+            return 'expired';
         }
     }
 
     if (!hash_equals((string)$row->session_token_hash, hashSessionToken($token))) {
-        return false;
+        return 'mismatch';
     }
 
     $db->update(
@@ -237,7 +251,12 @@ function isUniqueSessionValid(database $db, int $usuarioId, ?string $token): boo
         ]
     );
 
-    return true;
+    return 'valid';
+}
+
+function isUniqueSessionValid(database $db, int $usuarioId, ?string $token): bool
+{
+    return checkUniqueSession($db, $usuarioId, $token) === 'valid';
 }
 
 function purgeExpiredSessions(database $db): void

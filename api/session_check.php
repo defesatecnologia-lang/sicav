@@ -14,19 +14,43 @@ $usuarioId = currentUserId();
 $sessionToken = $_SESSION['session_token'] ?? null;
 try {
     $db = new database();
-    $valid = $usuarioId && $sessionToken && isUniqueSessionValid($db, $usuarioId, $sessionToken);
 } catch (Throwable $e) {
     logApiException($e, ['context' => 'session_check']);
-    $valid = false;
+    apiJsonResponse([
+        'success' => false,
+        'status' => 'error',
+        'reason' => 'temporarily_unavailable',
+        'error' => 'Nao foi possivel validar a sessao agora.'
+    ], 503);
+}
+$reason = ($usuarioId && $sessionToken)
+    ? checkUniqueSession($db, $usuarioId, $sessionToken)
+    : 'no_token';
+
+if ($reason === 'db_error') {
+    // Poll passivo: erro transitorio de banco nao encerra a sessao local
+    // (o footer ignora respostas que nao sejam 401 e tenta de novo).
+    apiJsonResponse([
+        'success' => false,
+        'status' => 'error',
+        'reason' => 'temporarily_unavailable',
+        'error' => 'Nao foi possivel validar a sessao agora.'
+    ], 503);
 }
 
-if (!$valid) {
+if ($reason !== 'valid') {
+    $messages = [
+        'mismatch' => ['concurrent_login', 'Sua conta foi acessada em outro dispositivo.'],
+        'expired' => ['expired', 'Sessao expirada. Faca login novamente.'],
+    ];
+    [$apiReason, $message] = $messages[$reason] ?? ['revoked', 'Sua sessao foi encerrada. Faca login novamente.'];
+
     clearLocalSessionState();
     apiJsonResponse([
         'success' => false,
         'status' => 'expired',
-        'reason' => 'concurrent_login',
-        'error' => 'Sua conta foi acessada em outro dispositivo.'
+        'reason' => $apiReason,
+        'error' => $message,
     ], 401);
 }
 

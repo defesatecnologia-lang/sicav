@@ -25,8 +25,22 @@ class FotoUploadTest extends TestCase
         return 'data:image/' . $ext . ';base64,' . base64_encode($content);
     }
 
+    /**
+     * A reencodacao com GD e obrigatoria em producao (remove EXIF/metadados)
+     * e a imagem Docker e o CI instalam a extensao (Dockerfile, tests.yml).
+     * Sem GD o teste deve ser pulado, nao erro: em producao o codigo falha
+     * fechado ("Falha ao processar imagem") de proposito.
+     */
+    private function requireGd(): void
+    {
+        if (!function_exists('imagecreatefromstring')) {
+            $this->markTestSkipped('Reencodacao de imagem requer a extensao GD (instale php-gd ou rode os testes via Docker/CI).');
+        }
+    }
+
     public function testSavesValidPngAndReturnsRelativePath(): void
     {
+        $this->requireGd();
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=');
         $path = salvarFotoBase64($this->dataUri('png', $png), $this->tmpDir);
 
@@ -108,6 +122,7 @@ class FotoUploadTest extends TestCase
 
     public function testGeneratedFilenameIsServerControlled(): void
     {
+        $this->requireGd();
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=');
         $path = salvarFotoBase64($this->dataUri('png', $png), $this->tmpDir);
 
