@@ -12,7 +12,7 @@ services:
         ENVIRONMENT: development
   phpmyadmin:
     # Digest fixado: build reproduzivel. Atualizar via ./scripts/pin-images.sh
-    image: phpmyadmin:5.2@sha256:fdc649bd0f1aeef696807e6fe26fb727ccb82aea8505cf2740719b0132ab4fcd
+    image: phpmyadmin:5.2@sha256:f56eda31dc741a8e2e785ca74afc825e368f1f6dc4ee2f85e70e69c47de5f0c1
     ports:
       - "${PMA_PORT:-8081}:80"
     environment:
